@@ -1,5 +1,5 @@
 /* Paste the Remix deployment address and the ABI copied from Remix here. */
-const CONTRACT_ADDRESS = "PASTE_DEPLOYED_CONTRACT_ADDRESS_HERE";
+const CONTRACT_ADDRESS = "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9";
 const CONTRACT_ABI = [
   { "inputs": [{ "internalType": "string", "name": "_id", "type": "string" }, { "internalType": "bytes32", "name": "_hash", "type": "bytes32" }], "name": "issueCertificate", "outputs": [], "stateMutability": "nonpayable", "type": "function" },
   { "inputs": [{ "internalType": "string", "name": "_id", "type": "string" }, { "internalType": "bytes32", "name": "_hash", "type": "bytes32" }], "name": "verifyCertificate", "outputs": [{ "internalType": "bool", "name": "isValid", "type": "bool" }, { "internalType": "bool", "name": "isRevoked", "type": "bool" }, { "internalType": "address", "name": "issuer", "type": "address" }], "stateMutability": "view", "type": "function" },
@@ -11,11 +11,36 @@ const STORAGE_KEY = "medicalCertificateRecords";
 
 function shortAddress(address) { return `${address.slice(0, 6)}...${address.slice(-4)}`; }
 
-/** Connects MetaMask and ensures the user is using Ganache's expected network. */
-async function connectWallet() {
+/** Asks MetaMask to switch to Ganache, adding the network first if MetaMask doesn't know it yet. */
+async function switchToGanache() {
+  const chainIdHex = "0x" + GANACHE_CHAIN_ID.toString(16);
+  try {
+    await ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: chainIdHex }] });
+  } catch (error) {
+    if (error.code !== 4902 && error?.data?.originalError?.code !== 4902) throw error;
+    await ethereum.request({
+      method: "wallet_addEthereumChain",
+      params: [{ chainId: chainIdHex, chainName: "Ganache Local", rpcUrls: ["http://127.0.0.1:7545"], nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 } }],
+    });
+  }
+}
+
+/** Connects MetaMask; concurrent callers share one request so MetaMask never gets stacked popups. */
+let pendingConnect = null;
+function connectWallet() {
+  pendingConnect ??= doConnectWallet().finally(() => { pendingConnect = null; });
+  return pendingConnect;
+}
+
+/** Ensures the user is using Ganache's expected network. */
+async function doConnectWallet() {
   if (!window.ethereum) throw new Error("MetaMask is not installed. Install it, then refresh this page.");
   const accounts = await ethereum.request({ method: "eth_requestAccounts" });
-  const chainId = parseInt(await ethereum.request({ method: "eth_chainId" }), 16);
+  let chainId = parseInt(await ethereum.request({ method: "eth_chainId" }), 16);
+  if (chainId !== GANACHE_CHAIN_ID) {
+    await switchToGanache();
+    chainId = parseInt(await ethereum.request({ method: "eth_chainId" }), 16);
+  }
   if (chainId !== GANACHE_CHAIN_ID) throw new Error("Wrong network. Switch MetaMask to Ganache Local (chain ID 1337).");
   const account = accounts[0];
   document.querySelectorAll(".account-value").forEach(el => el.textContent = shortAddress(account));

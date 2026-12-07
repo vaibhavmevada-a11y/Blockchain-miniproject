@@ -1,0 +1,23 @@
+{
+  "name": "blockchain-miniproject-main",
+  "version": "1.0.0",
+  "description": "This beginner-friendly Blockchain Lab project issues and verifies medical certificates using a Solidity smart contract on Ganache. A SHA-256 hash proves that the certificate details have not been altered. The blockchain stores only a small proof; personal medical data stays in browser localStorage.",
+  "scripts": {
+    "test": "node scripts/e2e-test.js",
+    "chain": "ganache --server.port 7545 --chain.chainId 1337 --wallet.mnemonic \"test test test test test test test test test test test junk\" --database.dbPath .ganache-db --wallet.totalAccounts 5",
+    "deploy": "node scripts/deploy.js",
+    "start": "serve frontend -l 3000",
+    "forward": "node scripts/forward-8545.js",
+    "inspect": "node scripts/inspect-chain.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "ethers": "^5.7.2",
+    "ganache": "^7.9.2",
+    "serve": "^14.2.6",
+    "solc": "^0.8.19"
+  }
+}

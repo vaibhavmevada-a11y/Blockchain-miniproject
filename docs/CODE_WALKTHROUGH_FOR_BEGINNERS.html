@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MedCert Verify — Code Walkthrough for Beginners</title>
+  <style>
+    @page { size: Letter; margin: .58in; }
+    :root { --navy:#123457; --blue:#1768a6; --ink:#243746; --muted:#536879; --line:#d3e0e9; --pale:#f1f7fb; --green:#176b48; --amber:#8a5700; }
+    * { box-sizing:border-box; }
+    body { max-width:8.5in; margin:auto; color:var(--ink); font:10pt/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+    h1,h2,h3 { color:var(--navy); line-height:1.2; }
+    h1 { font-size:29pt; margin:0 0 12pt; }
+    h2 { font-size:18pt; margin:0 0 10pt; padding-bottom:5pt; border-bottom:2px solid var(--blue); }
+    h3 { font-size:12pt; margin:14pt 0 5pt; }
+    p { margin:5pt 0 8pt; }
+    ul,ol { margin:4pt 0 9pt; padding-left:20pt; }
+    li { margin:2pt 0; }
+    pre { margin:6pt 0 8pt; padding:8pt; background:#f3f6f8; border:1px solid var(--line); border-left:3px solid var(--blue); border-radius:3pt; white-space:pre-wrap; overflow-wrap:anywhere; font:8pt/1.35 ui-monospace,SFMono-Regular,Menlo,monospace; color:#19354e; }
+    code { font:8.5pt ui-monospace,SFMono-Regular,Menlo,monospace; color:#234764; }
+    table { width:100%; border-collapse:collapse; margin:7pt 0 11pt; font-size:8.4pt; }
+    th { text-align:left; color:white; background:var(--navy); }
+    th,td { border:1px solid var(--line); padding:5pt 6pt; vertical-align:top; }
+    figure { margin:8pt 0; break-inside:avoid; }
+    figure img { max-width:100%; max-height:5.8in; display:block; margin:auto; object-fit:contain; }
+    figcaption { margin-top:4pt; text-align:center; color:var(--muted); font-size:8pt; }
+    .cover { min-height:9.4in; display:flex; flex-direction:column; justify-content:center; }
+    .eyebrow { color:var(--blue); text-transform:uppercase; letter-spacing:1.6px; font-weight:800; }
+    .subtitle { color:var(--muted); font-size:14pt; }
+    .note { padding:8pt 10pt; margin:9pt 0; background:var(--pale); border-left:4px solid var(--blue); break-inside:avoid; }
+    .caution { background:#fff8e6; border-left-color:var(--amber); }
+    .good { background:#eef8f1; border-left-color:var(--green); }
+    .file { display:inline-block; padding:2pt 6pt; border-radius:8pt; color:var(--blue); background:#e8f3fa; font-weight:700; font-size:8pt; }
+    .page-break { break-before:page; }
+    .small { color:var(--muted); font-size:8pt; }
+    @media screen { body { padding:.55in; box-shadow:0 0 18px #18344a22; } .cover { min-height:8.8in; } }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <p class="eyebrow">Start with the important parts · then zoom out</p>
+    <h1>MedCert Verify<br>Code Walkthrough for Beginners</h1>
+    <p class="subtitle">A gentle, code-by-code tour of the project, in decreasing order of importance.</p>
+    <div class="note"><strong>How to use this guide:</strong> Read the smart contract first, then the JavaScript that talks to it. After that, read the tests, page structures, styles, and setup files. Each piece is explained in plain language and tied to the part it plays in the demo.</div>
+    <p>Imagine the application as a school librarian: the certificate's details stay in a private folder, while the blockchain keeps a tamper-evident fingerprint and a note about who registered it. Later, someone can compare a record's fingerprint with the one in the blockchain.</p>
+    <p class="small">This explains the checked-in project code. “Like a child” means simple examples, not pretending the system has guarantees it does not have. This is a classroom prototype, not a medical production system.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>0. The whole project in one picture</h2>
+    <ol>
+      <li><strong>Issue:</strong> a person types certificate details into the browser.</li>
+      <li><strong>Fingerprint:</strong> JavaScript arranges the fields in one exact order and calculates SHA-256.</li>
+      <li><strong>Register:</strong> MetaMask asks the user to approve a transaction; the Solidity contract stores the ID and fingerprint on Ganache.</li>
+      <li><strong>Keep details:</strong> the browser saves the patient fields in its own localStorage. They are not passed into the contract call.</li>
+      <li><strong>Verify:</strong> the browser loads or imports those fields, calculates their fingerprint again, and asks the contract to compare it.</li>
+      <li><strong>Revoke:</strong> the original issuer can mark the certificate as revoked on-chain.</li>
+    </ol>
+    <figure><img src="diagrams/system-architecture.png" alt="Project system architecture"><figcaption>The most important data paths: issue is a write; verify is a read.</figcaption></figure>
+    <div class="note caution"><strong>Important:</strong> a fingerprint is not a secret code or encryption. It can tell us that data matches a fingerprint; it cannot tell us whether the medical facts are true.</div>
+  </section>
+
+  <section class="page-break">
+    <h2>1. Most important file: the smart contract</h2>
+    <p><span class="file">contracts/CertificateVerification.sol</span> is the rulebook that Ganache executes. The browser can ask it to do things, but the contract decides whether those requests are allowed.</p>
+    <h3>License, compiler, and contract name</h3>
+    <pre>// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.19;
+contract CertificateVerification { ... }</pre>
+    <ul>
+      <li><code>SPDX-License-Identifier</code> labels the source's declared license. It is not part of certificate behavior.</li>
+      <li><code>pragma solidity ^0.8.19</code> tells the compiler which Solidity versions are acceptable: version 0.8.19 or a compatible later 0.8 release below 0.9.</li>
+      <li><code>contract CertificateVerification</code> starts the named program that will be deployed to the chain.</li>
+      <li><code>///</code> comments describe the next contract or function for humans and documentation tools. The blockchain does not execute comments.</li>
+    </ul>
+
+    <h3>The certificate's little on-chain box: <code>struct Certificate</code></h3>
+    <pre>struct Certificate {
+    string certificateId;
+    bytes32 certificateHash;
+    address issuerAddress;
+    uint256 timestamp;
+    bool isActive;
+    bool isRevoked;
+}</pre>
+    <p>A <code>struct</code> is like one labelled box with several compartments. For each certificate, those compartments hold:</p>
+    <ul>
+      <li><code>certificateId</code> — its lookup name, such as <code>MED-001</code>.</li>
+      <li><code>certificateHash</code> — the 32-byte fingerprint of the details.</li>
+      <li><code>issuerAddress</code> — the wallet address that issued it.</li>
+      <li><code>timestamp</code> — the blockchain time when it was issued. Zero is also used to mean “not registered.”</li>
+      <li><code>isActive</code> — whether the record can currently pass the active check.</li>
+      <li><code>isRevoked</code> — whether the issuer has cancelled it.</li>
+    </ul>
+    <p>There is deliberately no patient-name field in this struct. The chain is shared/public state, so the contract stores a proof rather than the private form details.</p>
+
+    <h3>Storage: finding certificates and issuers</h3>
+    <pre>mapping(string =&gt; Certificate) public certificates;
+address public owner;
+mapping(address =&gt; bool) public authorizedIssuers;</pre>
+    <ul>
+      <li><code>mapping(string =&gt; Certificate)</code> is like a very large labelled filing cabinet: give it an ID string and it gives you the matching certificate box.</li>
+      <li><code>public</code> asks Solidity to generate a read function for the stored value.</li>
+      <li><code>owner</code> remembers the wallet that deployed the contract.</li>
+      <li>The issuer mapping says whether a wallet address is allowed to create certificates. <code>true</code> means allowed.</li>
+      <li>These variables live in contract storage. A later call can read the values saved by an earlier transaction.</li>
+    </ul>
+
+    <h3>Events: blockchain noticeboard entries</h3>
+    <pre>event CertificateIssued(string indexed certificateId, bytes32 certificateHash,
+    address indexed issuer, uint256 timestamp);
+event CertificateRevoked(string indexed certificateId,
+    address indexed issuer, uint256 timestamp);</pre>
+    <p>An event is a message attached to a transaction for tools that want to watch or search what happened. <code>indexed</code> makes those values easier to search in event logs. Events are useful evidence, but the current verifier reads the contract's stored record rather than scanning these events.</p>
+
+    <h3>Constructor: what happens once at deployment</h3>
+    <pre>constructor() {
+    owner = msg.sender;
+    authorizedIssuers[msg.sender] = true;
+}</pre>
+    <p>The constructor runs only when the contract is first deployed. <code>msg.sender</code> means “the wallet that sent this deployment.” The contract writes that wallet as owner and makes it the first approved issuer. It does not run again when certificates are issued.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>2. Contract functions: its promises and guardrails</h2>
+    <h3><code>addIssuer(address _issuer)</code> — give another wallet permission</h3>
+    <pre>require(msg.sender == owner, "Only owner can add issuer");
+require(_issuer != address(0), "Invalid issuer address");
+authorizedIssuers[_issuer] = true;</pre>
+    <ul>
+      <li><code>external</code> means an outside caller—such as the app or a wallet tool—can call this function.</li>
+      <li>The first <code>require</code> is a locked door: only the owner may continue. If it is false, the call fails and the message explains why.</li>
+      <li>The second check rejects the special all-zero address, which is not a useful issuer identity.</li>
+      <li>The final line records the address as approved.</li>
+    </ul>
+    <p><strong>Current connection:</strong> this rule exists in the contract, but there is no “add issuer” button in the current website.</p>
+
+    <h3><code>issueCertificate(string _id, bytes32 _hash)</code> — put a new fingerprint in the cabinet</h3>
+    <pre>require(authorizedIssuers[msg.sender], "Caller is not an authorized issuer");
+Certificate storage stored = certificates[_id];
+require(stored.timestamp == 0, "Certificate ID already exists");
+require(bytes(_id).length &gt; 0, "Certificate ID is required");</pre>
+    <ul>
+      <li>The caller must be on the approved-issuer list.</li>
+      <li><code>Certificate storage stored</code> is a direct handle to the certificate's saved box. It does not make a temporary copy.</li>
+      <li>A zero saved timestamp means the ID has never been issued. A nonzero timestamp blocks overwriting an existing certificate.</li>
+      <li><code>bytes(_id).length</code> counts the ID's bytes; it rejects the empty string.</li>
+    </ul>
+    <pre>stored.certificateId = _id;
+stored.certificateHash = _hash;
+stored.issuerAddress = msg.sender;
+stored.timestamp = block.timestamp;
+stored.isActive = true;
+stored.isRevoked = false;
+emit CertificateIssued(_id, _hash, msg.sender, block.timestamp);</pre>
+    <p>Once all checks pass, the contract writes the ID, fingerprint, caller's wallet, and current block time. It marks the record active and not revoked. Then it posts the “CertificateIssued” event. No patient name or date is passed to this function.</p>
+
+    <h3><code>verifyCertificate(string _id, bytes32 _hash)</code> — compare without changing anything</h3>
+    <pre>function verifyCertificate(string memory _id, bytes32 _hash)
+    external view
+    returns (bool isValid, bool isRevoked, address issuer)</pre>
+    <p><code>view</code> promises that this function only reads chain state. It returns three answers: does the submitted proof match and remain active, was it revoked, and who issued it?</p>
+    <pre>Certificate storage stored = certificates[_id];
+if (stored.timestamp == 0) return (false, false, address(0));
+if (stored.isRevoked) return (false, true, stored.issuerAddress);
+return (stored.certificateHash == _hash &amp;&amp; stored.isActive,
+        false, stored.issuerAddress);</pre>
+    <ol>
+      <li>Look up the ID.</li>
+      <li>If there is no timestamp, return “not found”: false, false, and the zero address.</li>
+      <li>If it is revoked, return false, true, and the original issuer.</li>
+      <li>Otherwise, compare the stored hash to the new hash. <code>&amp;&amp;</code> means both “hashes match” and “still active” must be true for <code>isValid</code> to be true.</li>
+    </ol>
+    <p>The function does not check the expiry date. The contract never received that date.</p>
+
+    <h3><code>revokeCertificate(string _id)</code> — cancel a certificate</h3>
+    <pre>Certificate storage stored = certificates[_id];
+require(stored.timestamp != 0, "Certificate not found");
+require(msg.sender == stored.issuerAddress,
+        "Only the original issuer can revoke");
+require(!stored.isRevoked, "Certificate is already revoked");
+stored.isRevoked = true;
+stored.isActive = false;
+emit CertificateRevoked(_id, msg.sender, block.timestamp);</pre>
+    <p>This function checks in order: the certificate exists, the caller is its original issuer, and it has not already been revoked. The exclamation mark in <code>!stored.isRevoked</code> means “not already revoked.” Then the function changes the status and emits a notice. These writes need a wallet-signed transaction.</p>
+
+    <h3><code>getCertificate(string _id)</code> — return the saved compartments</h3>
+    <pre>function getCertificate(string memory _id)
+    external view
+    returns (string memory, bytes32, address, uint256, bool, bool) {
+    Certificate storage stored = certificates[_id];
+    return (stored.certificateId, stored.certificateHash,
+            stored.issuerAddress, stored.timestamp,
+            stored.isActive, stored.isRevoked);
+}</pre>
+    <p>This read-only helper gives all six on-chain fields back in a fixed order. The Node inspection script uses it to print evidence. The browser verifier uses the more focused <code>verifyCertificate</code> call.</p>
+    <div class="note caution"><strong>Promise versus proof:</strong> the contract proves a wallet registered a hash under an ID and enforces its code rules. It does not prove that the wallet belongs to a real hospital or that the certificate's medical statement is true.</div>
+  </section>
+
+  <section class="page-break">
+    <h2>3. The browser's main brain: <code>frontend/app.js</code></h2>
+    <p>This file connects the buttons and forms to MetaMask, localStorage, and the contract. The same file is loaded by all four pages; each page only starts the feature it contains.</p>
+    <h3>Configuration: how JavaScript knows which contract to call</h3>
+    <pre>const CONTRACT_ADDRESS = "0x...";
+const CONTRACT_ABI = [ ... ];
+const GANACHE_CHAIN_ID = 1337;
+const STORAGE_KEY = "medicalCertificateRecords";</pre>
+    <ul>
+      <li>The address tells the app where the deployed contract lives. It must match the contract on the connected Ganache chain.</li>
+      <li>The ABI is like a menu/translator: it tells ethers.js the names, inputs, outputs, and read/write nature of contract functions. It is not the whole Solidity program.</li>
+      <li>The chain ID makes the app check that MetaMask is using the expected local network.</li>
+      <li>The storage key is the name of the browser's local drawer holding off-chain records.</li>
+    </ul>
+    <h3><code>shortAddress(address)</code> — shorten a long wallet address</h3>
+    <pre>return `${address.slice(0, 6)}...${address.slice(-4)}`;</pre>
+    <p><code>slice</code> takes the first six and last four characters. The middle is replaced with dots so the page is easier to read. It is for display, not identity checking.</p>
+
+    <h3><code>switchToGanache()</code> — ask MetaMask to use the local chain</h3>
+    <pre>const chainIdHex = "0x" + GANACHE_CHAIN_ID.toString(16);
+await ethereum.request({
+    method: "wallet_switchEthereumChain",
+    params: [{ chainId: chainIdHex }]
+});</pre>
+    <p>Wallet RPC messages expect the chain ID in hexadecimal. <code>toString(16)</code> converts decimal 1337 into hexadecimal, and the wallet request asks MetaMask to switch networks.</p>
+    <p>If MetaMask says error code 4902 (“I don't know that chain”), the <code>catch</code> block asks it to add Ganache with RPC URL <code>http://127.0.0.1:7545</code>, chain name, and demo currency. Other errors are thrown again instead of being silently treated as success.</p>
+
+    <h3><code>connectWallet()</code> and <code>doConnectWallet()</code></h3>
+    <pre>let pendingConnect = null;
+function connectWallet() {
+    pendingConnect ??= doConnectWallet().finally(() =&gt; {
+        pendingConnect = null;
+    });
+    return pendingConnect;
+}</pre>
+    <p><code>??=</code> means “only fill this variable if it is currently null or undefined.” If two page actions request a connection together, they share the same promise instead of opening two wallet popups. <code>finally</code> clears it whether the attempt succeeds or fails.</p>
+    <p><code>doConnectWallet()</code> checks for <code>window.ethereum</code> (the wallet connection), asks for account permission, reads the current chain, switches if needed, and checks again. It writes the shortened account and network name into elements with matching CSS classes. If something is wrong, it throws an error for the caller to display.</p>
+
+    <h3><code>getContract()</code> — create the bridge to Solidity</h3>
+    <pre>const provider = new ethers.providers.Web3Provider(window.ethereum);
+return new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI,
+                           provider.getSigner());</pre>
+    <p>A provider is a connection to a blockchain. A signer is that connection plus the currently approved wallet, which is needed for writing transactions. Ethers combines the address, ABI, and signer into a JavaScript contract object. The initial check refuses a placeholder deployment address.</p>
+
+    <h3><code>computeHash(data)</code> — make the matching fingerprint</h3>
+    <pre>const canonical = [data.id, data.patient, data.type,
+    data.issueDate, data.expiryDate]
+    .map(value =&gt; String(value || "").trim().toUpperCase())
+    .join("|");
+return "0x" + CryptoJS.SHA256(canonical)
+    .toString(CryptoJS.enc.Hex);</pre>
+    <p>This is one of the most important browser functions:</p>
+    <ol>
+      <li>Put the five fields into a fixed order.</li>
+      <li>Turn each into text; if it is missing, use an empty string.</li>
+      <li>Remove spaces from the beginning/end and change letters to uppercase.</li>
+      <li>Join them with a bar character: <code>|</code>.</li>
+      <li>Run SHA-256 and write its answer as hexadecimal.</li>
+      <li>Add <code>0x</code> so ethers/Solidity can read the 32-byte hash.</li>
+    </ol>
+    <p>Both issue and verify must follow these same steps. One changed character should give a different fingerprint. The separator/order is a protocol: if we change it, records made by the old version need compatible verification.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>4. Browser storage and display helpers</h2>
+    <h3><code>saveCertificate(record)</code> and <code>loadCertificate(id)</code></h3>
+    <pre>const records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+records[record.id] = record;
+localStorage.setItem(STORAGE_KEY, JSON.stringify(records));</pre>
+    <p>Saving opens the browser drawer, reads the existing JSON (or starts with an empty object), places this certificate under its ID, then writes the drawer back as text. Loading reads it and asks for the uppercase ID. If there is no record, it returns <code>null</code>. Browser storage is tied to this browser and website origin; it is not the blockchain.</p>
+
+    <h3><code>setStatus(target, type, title, message)</code></h3>
+    <p>Finds the result element (either from a selector string or an existing element), gives it CSS classes like <code>status-card success</code>, fills in a heading and message, and makes it visible. The class chooses the colors in <code>style.css</code>.</p>
+
+    <h3><code>friendlyError(error)</code></h3>
+    <p>Looks for a useful error message in the wallet/library error object. It recognizes rejected wallet approvals, duplicate IDs, and wrong-issuer revocations and replaces them with friendlier wording. For other errors it removes the common Solidity “execution reverted” prefix. It does not make a failed transaction succeed.</p>
+
+    <h3><code>normalizedForm(form)</code></h3>
+    <p>Reads the controls using their HTML <code>name</code> attributes. The certificate ID is trimmed and uppercased; the patient name is trimmed; the type and date input values are copied. The comment warns that <code>form.id</code> means the form's own HTML ID, not its child input—so the function correctly uses <code>form.elements.id</code>.</p>
+
+    <h3><code>initCommon()</code>: shared buttons on each page</h3>
+    <ul>
+      <li>Every <code>.connect-wallet</code> button gets a click listener. It tries to connect, and displays a popup alert if connection fails.</li>
+      <li>Export reads the current storage string, makes a downloadable JSON file called <code>medical-certificates.json</code>, and clicks a temporary download link.</li>
+      <li>Import listens for a chosen file, reads it with <code>FileReader</code>, parses it as JSON, and stores the text in localStorage. If parsing or saving fails, the current message says the file is invalid JSON.</li>
+    </ul>
+    <div class="note caution"><strong>Import is intentionally simple:</strong> the current code checks valid JSON syntax, not the shape or safety of every record. It also replaces the storage value. A production version should validate and preview records before replacing anything.</div>
+
+    <h3>JavaScript words you will see often</h3>
+    <table>
+      <thead><tr><th>Word/symbol</th><th>Simple meaning in this project</th></tr></thead>
+      <tbody>
+        <tr><td><code>const</code></td><td>A named value the code does not reassign.</td></tr>
+        <tr><td><code>let</code></td><td>A named value that may later be reassigned.</td></tr>
+        <tr><td><code>function</code></td><td>A reusable set of steps with a name.</td></tr>
+        <tr><td><code>async</code> / <code>await</code></td><td>Wait for slow work such as wallet approval or a blockchain reply without freezing the whole page.</td></tr>
+        <tr><td><code>try</code> / <code>catch</code></td><td>Try work that may fail; if it fails, run the error-handling steps.</td></tr>
+        <tr><td><code>=> </code></td><td>A short way to write a function, often used for button callbacks.</td></tr>
+        <tr><td><code>?</code> and <code>?.</code></td><td>Optional access: continue safely when a value exists; <code>?.</code> avoids reading a property from a missing object.</td></tr>
+        <tr><td><code>...</code></td><td>Spread: copy an object's fields into a new object, then allow an update to be added.</td></tr>
+        <tr><td><code>return</code></td><td>Give a result back and stop this function.</td></tr>
+        <tr><td><code>throw</code></td><td>Report a failure so a caller's <code>catch</code> can handle it.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="page-break">
+    <h2>5. The three main journeys in <code>app.js</code></h2>
+    <h3><code>initIssue()</code> — issue journey</h3>
+    <ol>
+      <li>Find the issue form and its result box. Attach a submit listener so JavaScript handles the form.</li>
+      <li><code>event.preventDefault()</code> stops the browser's normal page reload.</li>
+      <li>Read and normalize the entered values.</li>
+      <li>Compare the ISO date strings. If expiry comes before issue, show “INVALID DATES” and stop.</li>
+      <li>Calculate the hash and show “WAITING FOR METAMASK.”</li>
+      <li>Get the contract, call <code>issueCertificate(id, hash)</code>, then show “TRANSACTION SENT.”</li>
+      <li><code>await tx.wait()</code> waits for Ganache to confirm the transaction. Only then save the local private record.</li>
+      <li>Display the hash and transaction hash. Build a URL for <code>verify.html</code> with the ID in its query string.</li>
+      <li>Ask the QR library to draw that URL, reveal the download button, and show success. If anything in the try block fails, show “ISSUE FAILED.”</li>
+    </ol>
+    <p>The separate QR download button looks for the generated image and downloads it as <code>certificate-qr.png</code>. The QR carries a URL and ID, not the patient details.</p>
+
+    <h3><code>initVerify()</code> — verify journey</h3>
+    <ol>
+      <li>Find the verify form/result box. Read the URL's optional <code>?id=...</code> parameter; a QR link can prefill it.</li>
+      <li>When the ID changes, try to load its local record. If found, fill patient/type/dates and run verification. If not, explain that the JSON backup is needed.</li>
+      <li>On form submission, prevent page reload and call the nested <code>verify()</code>.</li>
+      <li><code>verify()</code> reads all current fields. It stops if ID is blank, or reports “NOT FOUND” if private details are not in this browser.</li>
+      <li>Recalculate the hash, call the contract's read-only verification function, and inspect its three returned values.</li>
+      <li>Decision order: zero issuer address → not on chain; revoked → revoked; bad hash/inactive → invalid; past expiry date → expired; otherwise → valid.</li>
+      <li>If the wallet/network/contract request fails, show “VERIFICATION FAILED.”</li>
+    </ol>
+    <p><code>response.isValid ?? response[0]</code> first tries the named ethers result; if that name is unavailable, it uses result position zero. Positions one and two are similarly used for revoked and issuer.</p>
+
+    <h3><code>initRevoke()</code> — revoke journey</h3>
+    <ol>
+      <li>Listen for the revoke form submission and stop normal page navigation.</li>
+      <li>Trim and uppercase the ID; show “WAITING FOR METAMASK.”</li>
+      <li>Ask the connected wallet to call <code>revokeCertificate(id)</code>, wait for confirmation, and let the contract enforce original-issuer permission.</li>
+      <li>If this browser has a local record, update its local status and save the revoke transaction hash.</li>
+      <li>Show success with the transaction hash; if any step fails, show “REVOCATION FAILED.”</li>
+    </ol>
+
+    <h3>The last line: choose which page behavior to start</h3>
+    <pre>document.addEventListener("DOMContentLoaded", () =&gt; {
+    initCommon();
+    if (document.querySelector("#issueForm")) initIssue();
+    if (document.querySelector("#verifyForm")) initVerify();
+    if (document.querySelector("#revokeForm")) initRevoke();
+});</pre>
+    <p>Wait until HTML is loaded. Start shared controls on every page. Then look for each page's form: if it exists, set up that page's behavior. For example, the landing page has no issue form, so it does not start issuance code.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>6. Deployment and automated test code</h2>
+    <h3><span class="file">scripts/deploy.js</span> — turn the Solidity source into a running contract</h3>
+    <ul>
+      <li><code>fs</code> reads and writes files; <code>path</code> builds safe file paths; <code>solc</code> is the Solidity compiler; <code>ethers</code> talks to Ganache and deploys.</li>
+      <li><code>ROOT</code> points one folder above <code>scripts</code>; <code>RPC_URL</code> uses an environment override or Ganache's default local URL.</li>
+      <li><code>main()</code> reads the contract file and creates compiler settings requesting ABI and bytecode. ABI is the interface menu; bytecode is the machine instructions the EVM can run.</li>
+      <li>The script compiles JSON input, collects compiler errors, and stops with readable compiler messages if errors exist.</li>
+      <li>It takes the ABI and bytecode, connects to Ganache with account 0, builds a contract factory, deploys, and waits until deployment is mined.</li>
+      <li>It writes generated address+ABI to <code>build/CertificateVerification.json</code> and replaces the address string in <code>frontend/app.js</code>.</li>
+      <li>The final <code>main().catch(...)</code> prints an error and exits with status 1 instead of pretending deployment succeeded.</li>
+    </ul>
+    <div class="note caution"><strong>Watch the deployment settings:</strong> the npm <code>deploy</code> script connects with Ganache account 0. If your running Ganache uses different accounts or a different RPC port, deployment may not work as expected.</div>
+
+    <h3><span class="file">scripts/e2e-test.js</span> — test the whole contract journey</h3>
+    <ul>
+      <li><code>crypto</code> makes SHA-256 hashes in Node; ethers connects to the deployed contract described by the build JSON.</li>
+      <li><code>provider</code> connects to Ganache. <code>issuer</code> is account 0; <code>stranger</code> is account 1.</li>
+      <li>Its <code>computeHash(data)</code> deliberately uses the same order, uppercase, trim, separator, and SHA-256 as the browser. The Node test must speak the same “fingerprint language.”</li>
+      <li><code>status(data)</code> asks the contract to verify, then converts its answer to the expected label. Like the browser, it checks expiry in Node after a valid proof.</li>
+      <li><code>reverts(promise)</code> waits for a transaction and returns true if it fails. It checks that a failure happened, not the exact revert text.</li>
+      <li><code>main()</code> makes unique IDs from the current time, issues a normal test record, checks valid/tampered/duplicate/unauthorized/revoked/unknown cases, then issues an expired record and checks that result.</li>
+      <li><code>console.table</code> shows expected versus actual; any failed check makes the test process exit with failure.</li>
+    </ul>
+    <p>This is an end-to-end Ganache test. It is not a separate unit test for every browser function.</p>
+
+    <h3><span class="file">scripts/inspect-chain.js</span> — print evidence from Ganache</h3>
+    <ul>
+      <li>Reads ethers, filesystem/path utilities, and the generated address/ABI.</li>
+      <li><code>main()</code> asks Ganache for its chain ID and latest block, then prints the local RPC, block, and deployed address.</li>
+      <li>An ethers <code>Interface</code> decodes transaction data using the ABI.</li>
+      <li>A backward loop scans newest blocks and collects up to ten transactions. It tries to label them with a contract function name; plain transfers and undecodable transactions get fallback labels.</li>
+      <li>If a certificate ID was provided on the command line, <code>getCertificate</code> reads and prints its on-chain fields. A zero timestamp means not found. The script prints the hash, not patient fields, because the contract does not have those fields.</li>
+      <li>The final catch prints an error and exits unsuccessfully.</li>
+    </ul>
+
+    <h3><span class="file">scripts/forward-8545.js</span> — optional network wire</h3>
+    <pre>net.createServer(client =&gt; {
+    const upstream = net.connect(7545, "127.0.0.1");
+    client.pipe(upstream).pipe(client);
+    client.on("error", () =&gt; upstream.destroy());
+    upstream.on("error", () =&gt; client.destroy());
+}).listen(8545, "127.0.0.1", () =&gt; {
+    console.log("Forwarding 127.0.0.1:8545 -&gt; 127.0.0.1:7545");
+});</pre>
+    <p>This tiny TCP server passes bytes from port 8545 to Ganache's port 7545 and back. It does not decode Ethereum requests or change data. It is optional setup convenience, not part of certificate logic.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>7. HTML pages: the visible buttons and forms</h2>
+    <p>HTML is the page's skeleton. Tags describe what each piece is; <code>id</code> is a unique hook for JavaScript, and <code>name</code> lets form code find an input.</p>
+    <h3>Shared beginning of every page</h3>
+    <pre>&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8"&gt;
+  &lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;
+  &lt;title&gt;...&lt;/title&gt;
+  &lt;link rel="stylesheet" href="style.css"&gt;
+&lt;/head&gt;</pre>
+    <ul>
+      <li><code>doctype</code> asks the browser to use modern HTML rules.</li>
+      <li><code>lang</code> says the page uses English.</li>
+      <li><code>charset</code> supports text characters; <code>viewport</code> helps the page fit phones.</li>
+      <li><code>title</code> is the browser-tab name; the link loads the shared CSS stylesheet.</li>
+    </ul>
+
+    <h3><span class="file">frontend/index.html</span> — welcome screen</h3>
+    <ul>
+      <li><code>header</code> holds the brand link, navigation links, and Connect MetaMask button.</li>
+      <li><code>nav</code> links to issue, verify, and revoke pages. The wallet button uses class <code>connect-wallet</code>, which shared JavaScript listens for.</li>
+      <li><code>main</code> holds the actual content; <code>section.hero</code> introduces the app and offers issue/verify actions.</li>
+      <li><code>.account-value</code> and <code>.network-value</code> begin as “Not connected”; the wallet code updates them after connection.</li>
+      <li><code>.feature-grid</code> presents the three ideas: hash, store proof, verify. It is explanatory content, not logic.</li>
+      <li><code>footer</code> reminds the user to run an HTTP server rather than open <code>file://</code>.</li>
+    </ul>
+
+    <h3><span class="file">frontend/issue.html</span> — issuer form</h3>
+    <ul>
+      <li><code>form#issueForm</code> is the JavaScript hook that starts issuance.</li>
+      <li>Inputs named <code>id</code>, <code>patient</code>, <code>type</code>, <code>issueDate</code>, and <code>expiryDate</code> become the five hash inputs.</li>
+      <li><code>required</code> asks the browser not to submit an empty field; it is helpful UI validation, not a smart-contract security rule.</li>
+      <li>The type <code>select</code> offers the demo's certificate categories; date inputs give values like <code>YYYY-MM-DD</code>.</li>
+      <li><code>#issueResult</code>, <code>#hashOutput</code>, and <code>#txOutput</code> are empty display areas for JavaScript.</li>
+      <li><code>#qrcode</code> is where the QR library draws the verification URL; <code>#downloadQr</code> starts hidden until there is a QR image.</li>
+      <li>Footer <code>#exportData</code> and <code>#importData</code> enable local JSON backup/restore. The file input is hidden inside a visible label.</li>
+      <li>Scripts load ethers, CryptoJS, QRCode, then <code>app.js</code>. The libraries must load before the app uses them.</li>
+    </ul>
+
+    <h3><span class="file">frontend/verify.html</span> — verifier form</h3>
+    <ul>
+      <li><code>form#verifyForm</code> is the hook for the verification journey.</li>
+      <li>It includes the same five named details. Those controls are editable on purpose, so changing one can demonstrate a hash mismatch.</li>
+      <li>The certificate type menu has a default selection; the other values are filled from localStorage when a record is found.</li>
+      <li><code>#verifyResult</code> is the status message target. Shared import/export controls and wallet button remain available.</li>
+      <li>It loads ethers and CryptoJS before app.js. It does not need the QR library because it only verifies.</li>
+    </ul>
+
+    <h3><span class="file">frontend/revoke.html</span> — issuer cancellation form</h3>
+    <ul>
+      <li><code>form#revokeForm</code> has one required ID input: the contract finds the saved record using this ID.</li>
+      <li>The warning text explains that revocation is permanent and requires the original issuer's wallet.</li>
+      <li><code>#revokeResult</code> is where pending/success/error messages appear.</li>
+      <li>It includes common wallet and JSON backup controls, then loads ethers and CryptoJS followed by app.js. The crypto library is not needed for the revoke call itself, but is loaded consistently with the other pages.</li>
+    </ul>
+    <div class="note"><strong>HTML is connected to JS by names:</strong> <code>id="issueForm"</code> is how JavaScript finds the form; <code>name="patient"</code> is how it reads the patient's input; classes such as <code>connect-wallet</code> let one shared handler find matching buttons on any page.</div>
+  </section>
+
+  <section class="page-break">
+    <h2>8. CSS: how the pages get their appearance</h2>
+    <p><span class="file">frontend/style.css</span> is written compactly on very long lines. The pieces below explain every group of selectors, without making you memorize every color code.</p>
+    <table>
+      <thead><tr><th>CSS selector/rule</th><th>What it paints or changes</th></tr></thead>
+      <tbody>
+        <tr><td><code>:root</code></td><td>Stores shared color variables such as blue, navy, green, red, amber, and border color so the design uses the same palette everywhere.</td></tr>
+        <tr><td><code>* { box-sizing:border-box }</code></td><td>Makes widths include padding and border; it is easier to predict the size of cards and forms.</td></tr>
+        <tr><td><code>body</code></td><td>Removes the browser's default outside margin and sets the font, text color, and pale background.</td></tr>
+        <tr><td><code>header</code>, <code>.brand</code>, <code>nav</code>, <code>nav a</code></td><td>Lay out the top bar with the brand and menu. Active/hover links get blue text and an underline border.</td></tr>
+        <tr><td><code>button,.button</code>, <code>.connect-wallet,.outline</code>, <code>.primary</code>, <code>.danger</code></td><td>Give clickable controls consistent padding, rounded corners, and primary/outline/danger colors.</td></tr>
+        <tr><td><code>main</code>, <code>.hero</code>, <code>.eyebrow</code>, <code>h1</code>, <code>h2</code></td><td>Control page width, headings, introductory spacing, and small uppercase section labels.</td></tr>
+        <tr><td><code>.wallet-info</code>, <code>.actions</code></td><td>Place account/network badges and main action buttons in flexible rows.</td></tr>
+        <tr><td><code>.feature-grid article,.card,.side-panel,.privacy-note</code></td><td>Give cards and panels a white background, border, rounded corners, padding, and subtle shadow.</td></tr>
+        <tr><td><code>.feature-grid</code> and its <code>span</code></td><td>Create three feature columns and small numbered circles.</td></tr>
+        <tr><td><code>.page-title</code>, <code>.two-column</code>, <code>.narrow</code></td><td>Set the content-heading gap, split issue screen into form and side panel, or constrain a single form page.</td></tr>
+        <tr><td><code>.form-card</code>, <code>label</code>, <code>input,select</code>, focus selectors</td><td>Stack form controls, space labels and fields, draw borders, and show a blue focus outline for keyboard users.</td></tr>
+        <tr><td><code>.privacy-note</code>, <code>.side-panel</code>, <code>.technical-output</code></td><td>Style the privacy message and arrange the issue hash/transaction data and QR.</td></tr>
+        <tr><td><code>.status-card</code>, <code>.success</code>, <code>.error</code>, <code>.warning</code>, <code>.pending</code></td><td>Make result messages look different for success, failure, expiry warning, and waiting states.</td></tr>
+        <tr><td><code>#qrcode</code>, <code>.tamper-heading</code>, <code>.date-row</code></td><td>Center the QR, align the tamper-test badge, and lay date fields side by side.</td></tr>
+        <tr><td><code>footer</code>, <code>.link-button</code>, <code>footer code</code></td><td>Style the bottom notes and the JSON backup controls as simple text links.</td></tr>
+        <tr><td><code>@media(max-width:700px)</code></td><td>On a narrow phone screen, wrap the header, stack the feature and two-column layouts, reduce margins, and stack dates.</td></tr>
+      </tbody>
+    </table>
+    <p>CSS changes how things look; it does not authorize an issuer or verify a hash. Those rules live in JavaScript and Solidity.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>9. Settings and documents</h2>
+    <h3><span class="file">package.json</span> — project toolbox and shortcuts</h3>
+    <ul>
+      <li><code>name</code>, <code>version</code>, <code>description</code> identify the Node project.</li>
+      <li><code>type: commonjs</code> means the Node scripts use <code>require(...)</code>.</li>
+      <li><code>devDependencies</code> lists developer tools/libraries: ethers, Ganache, static web server <code>serve</code>, and Solidity compiler <code>solc</code>. The browser also loads some libraries from CDN links in HTML.</li>
+      <li><code>npm test</code> runs the Ganache contract test.</li>
+      <li><code>npm run chain</code> starts Ganache on port 7545, chain ID 1337, with five deterministic demo accounts and local database storage.</li>
+      <li><code>npm run deploy</code> compiles/deploys using <code>scripts/deploy.js</code>.</li>
+      <li><code>npm start</code> serves <code>frontend</code> on port 3000.</li>
+      <li><code>npm run forward</code> starts the optional 8545-to-7545 port forwarder.</li>
+      <li><code>npm run inspect</code> prints chain evidence.</li>
+    </ul>
+
+    <h3><span class="file">package-lock.json</span> — repeatable dependency versions</h3>
+    <p>This is generated by npm. It records exact dependency versions and their dependency tree so installs are more consistent. Normally use npm to update it; do not hand-edit it as if it were application logic.</p>
+
+    <h3><span class="file">build/CertificateVerification.json</span> — generated contract interface</h3>
+    <p>The deployment script writes the deployed address and ABI here. Node test/inspection scripts load this file. It is generated build/deployment data, not a second Solidity source file. If you redeploy to a new chain, the address must be regenerated.</p>
+
+    <h3><span class="file">README.md</span> — human setup instructions</h3>
+    <p>Explains the demo goal, architecture, setup, on-chain versus off-chain data, hash protocol, test cases, viva answers, limits, and demo script. It tells a reader how the project is supposed to be operated; code is the final authority if the two disagree.</p>
+
+    <h3><span class="file">docs/diagrams/</span> and captured UI images</h3>
+    <p>These are illustrations for reports/presentations—architecture, sequence, activity, state, use-case, and data-flow pictures—plus screenshots. They are not executable program code and do not change app behavior.</p>
+
+    <h3>Things in the folder that are not our application source</h3>
+    <ul>
+      <li><code>node_modules/</code> is third-party installed code. Do not edit it for this project walkthrough.</li>
+      <li><code>.ganache-db/</code> is local blockchain database state produced by Ganache.</li>
+      <li><code>ganache.log</code>, <code>serve.log</code>, and similar logs record tool output; they are not app features.</li>
+      <li>Generated deployment JSON and PNG diagrams are outputs/resources, not source logic.</li>
+    </ul>
+  </section>
+
+  <section class="page-break">
+    <h2>10. Complete map, most important first</h2>
+    <table>
+      <thead><tr><th>Order</th><th>File</th><th>Why you should know it</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td><code>contracts/CertificateVerification.sol</code></td><td>The on-chain rules and data shape; issuance, verification, permission, and revocation.</td></tr>
+        <tr><td>2</td><td><code>frontend/app.js</code></td><td>The browser logic: hash, wallet, local details, UI and contract calls.</td></tr>
+        <tr><td>3</td><td><code>scripts/e2e-test.js</code></td><td>Evidence for the main lifecycle behavior.</td></tr>
+        <tr><td>4</td><td><code>scripts/deploy.js</code></td><td>How source becomes a deployed contract and how the address/ABI are generated.</td></tr>
+        <tr><td>5</td><td><code>frontend/issue.html</code>, <code>verify.html</code>, <code>revoke.html</code></td><td>Forms whose IDs/names connect to the JavaScript.</td></tr>
+        <tr><td>6</td><td><code>scripts/inspect-chain.js</code></td><td>How to show on-chain evidence to an interviewer.</td></tr>
+        <tr><td>7</td><td><code>frontend/style.css</code> and <code>index.html</code></td><td>How the interface looks and how users navigate.</td></tr>
+        <tr><td>8</td><td><code>package.json</code>, <code>README.md</code>, build files</td><td>How to run the project and understand generated setup data.</td></tr>
+        <tr><td>9</td><td><code>scripts/forward-8545.js</code></td><td>A small optional local-network adapter.</td></tr>
+      </tbody>
+    </table>
+    <h3>Three questions to ask yourself for every line of code</h3>
+    <ol>
+      <li><strong>Who runs it?</strong> Browser, wallet, Node script, or blockchain?</li>
+      <li><strong>What does it read or change?</strong> Form, localStorage, chain state, or just appearance?</li>
+      <li><strong>What can go wrong?</strong> Missing wallet, wrong network, absent local record, bad hash, unauthorized account, or expired document?</li>
+    </ol>
+    <div class="note good"><strong>Best way to explain the project:</strong> “This file accepts the details. This function normalizes and hashes them. MetaMask signs a write. The contract stores/checks the proof. The browser stores the private copy and presents the result. Here are the limitations and the tests we ran.”</div>
+  </section>
+
+  <section class="page-break">
+    <h2>11. Short practice script</h2>
+    <p>Point to the contract first:</p>
+    <div class="note">“This Solidity file is the rulebook on Ganache. It stores a certificate ID, the SHA-256 fingerprint, who issued it, a timestamp, and status flags. It does not store the patient name. The owner can authorize issuers; only the original issuer can revoke. The verification function only reads state and compares hashes.”</div>
+    <p>Then point to <code>computeHash()</code> and the issue page:</p>
+    <div class="note">“The browser trims and uppercases five fields, joins them in a fixed order, and hashes that exact text. That agreement is important: even a tiny input change produces a different fingerprint. MetaMask approves the transaction that registers the ID and hash.”</div>
+    <p>Then point to the verify page and tests:</p>
+    <div class="note">“To verify, the browser needs the certificate details in localStorage or imported JSON. It computes the hash again and checks the contract. Our end-to-end test checks valid, changed details, duplicate ID, unauthorized revoke, revoked, unknown, and expired outcomes. The expiry check is in the client, not the contract.”</div>
+    <p class="small">For the related design choices and 18 interviewer questions, read <code>ENGINEERING_VIVA_SUPPLEMENT.pdf</code>. For the group speaking order, read <code>PROJECT_VIVA_GUIDE.md</code>.</p>
+  </section>
+</body>
+</html>

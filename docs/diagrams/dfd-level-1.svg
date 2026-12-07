@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1040" viewBox="0 0 1700 1040" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+    <marker id="arrC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.12"/></filter>
+    <style>
+      .title { font-size: 34px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 17px; fill: #475569; }
+      .entTitle { font-size: 18px; font-weight: 700; fill: #ffffff; }
+      .entSub { font-size: 13.5px; font-weight: 600; fill: #334155; }
+      .entText { font-size: 13px; fill: #475569; }
+      .procNum { font-size: 14px; font-weight: 700; fill: #ffffff; }
+      .procTitle { font-size: 17.5px; font-weight: 700; fill: #0f172a; }
+      .procSub { font-size: 13px; font-weight: 600; fill: #475569; }
+      .procMono { font-family: Menlo, Consolas, monospace; font-size: 12px; fill: #1e293b; }
+      .dsCode { font-size: 16px; font-weight: 700; fill: #ffffff; }
+      .dsTitle { font-size: 17.5px; font-weight: 700; fill: #0f172a; }
+      .dsSub { font-size: 13px; font-weight: 600; fill: #475569; }
+      .lbl { font-size: 13.5px; font-weight: 600; paint-order: stroke; stroke: #f8fafc; stroke-width: 7px; stroke-linejoin: round; }
+      .lblB { fill: #1d4ed8; } .lblG { fill: #047857; } .lblC { fill: #0e7490; } .lblO { fill: #c2410c; }
+      .small { font-size: 12px; font-weight: 500; }
+      .flB { stroke: #2563eb; stroke-width: 2.8; fill: none; marker-end: url(#arrB); }
+      .flG { stroke: #059669; stroke-width: 2.8; fill: none; marker-end: url(#arrG); }
+      .flC { stroke: #0891b2; stroke-width: 2.8; fill: none; marker-end: url(#arrC); }
+      .flO { stroke: #ea580c; stroke-width: 2.6; fill: none; marker-end: url(#arrO); stroke-dasharray: 8 5; }
+    </style>
+  </defs>
+
+  <rect width="1700" height="1040" fill="#f8fafc"/>
+  <text x="850" y="54" text-anchor="middle" class="title">Level-1 Data Flow Diagram (DFD)</text>
+  <text x="850" y="84" text-anchor="middle" class="subtitle">Data Movement Across Issuer Interface, SHA-256 Engine, Local DB, Smart Contract Ledger, and Verifier Portal</text>
+
+  <!-- ================= DATA FLOWS (drawn under nodes) ================= -->
+  <!-- Doctor <-> 1.0 Issuer Interface -->
+  <path class="flB" d="M280,185 H474"/>
+  <text x="377" y="175" text-anchor="middle" class="lbl lblB">Certificate details</text>
+  <path class="flO" d="M280,225 H474"/>
+  <text x="377" y="216" text-anchor="middle" class="lbl lblO">Revoke request (ID)</text>
+  <path class="flB" d="M474,265 H280"/>
+  <text x="377" y="284" text-anchor="middle" class="lbl lblB small">Tx receipt · Hash · QR code</text>
+
+  <!-- 1.0 Issuer Interface <-> 2.0 SHA-256 Engine -->
+  <path class="flC" d="M600,305 V434"/>
+  <text x="588" y="362" text-anchor="end" class="lbl lblC">Canonical string</text>
+  <text x="588" y="380" text-anchor="end" class="lbl lblC small">ID|NAME|TYPE|DATES</text>
+  <path class="flC" d="M640,434 V305"/>
+  <text x="652" y="362" class="lbl lblC">SHA-256 digest</text>
+  <text x="652" y="380" class="lbl lblC small">0x + 64 hex (bytes32)</text>
+
+  <!-- 1.0 Issuer Interface -> D1 Local DB -->
+  <path class="flB" d="M760,185 H1144"/>
+  <text x="952" y="160" text-anchor="middle" class="lbl lblB">Private off-chain record</text>
+  <text x="952" y="177" text-anchor="middle" class="lbl lblB small">(ID, Patient Name, Type, Issue &amp; Expiry Date, Tx Hash)</text>
+
+  <!-- 1.0 Issuer Interface -> D2 Smart Contract Ledger (Issue) -->
+  <path class="flB" d="M760,235 H975 V515 H1144"/>
+  <text x="868" y="224" text-anchor="middle" class="lbl lblB">Signed issueCertificate(id, hash)</text>
+  <!-- 1.0 Issuer Interface -> D2 Smart Contract Ledger (Revoke) -->
+  <path class="flO" d="M760,275 H910 V565 H1144"/>
+  <text x="898" y="420" text-anchor="end" class="lbl lblO">Signed revokeCertificate(id)</text>
+
+  <!-- Verifier <-> 3.0 Verifier Portal -->
+  <path class="flG" d="M280,775 H474"/>
+  <text x="377" y="764" text-anchor="middle" class="lbl lblG">Cert ID / QR / JSON</text>
+  <path class="flG" d="M474,845 H280"/>
+  <text x="377" y="864" text-anchor="middle" class="lbl lblG">Verification status</text>
+  <text x="377" y="881" text-anchor="middle" class="lbl lblG small">VALID · INVALID · REVOKED</text>
+
+  <!-- D1 Local DB -> 3.0 Verifier Portal -->
+  <path class="flG" d="M1380,295 V355 H1045 V755 H766"/>
+  <text x="1212" y="344" text-anchor="middle" class="lbl lblG">Stored private fields (loaded by ID or JSON import)</text>
+
+  <!-- 3.0 Verifier Portal <-> 2.0 SHA-256 Engine -->
+  <path class="flC" d="M600,725 V596"/>
+  <text x="588" y="655" text-anchor="end" class="lbl lblC">Submitted fields</text>
+  <text x="588" y="673" text-anchor="end" class="lbl lblC small">for hash check</text>
+  <path class="flC" d="M640,596 V725"/>
+  <text x="652" y="655" class="lbl lblC">Recomputed hash</text>
+  <text x="652" y="673" class="lbl lblC small">(bytes32)</text>
+
+  <!-- 3.0 Verifier Portal <-> D2 Smart Contract Ledger -->
+  <path class="flG" d="M760,805 H1290 V636"/>
+  <text x="1030" y="795" text-anchor="middle" class="lbl lblG">verifyCertificate(id, recomputedHash) — view query</text>
+  <path class="flG" d="M1430,636 V855 H766"/>
+  <text x="1095" y="875" text-anchor="middle" class="lbl lblG">On-chain proof result (isValid, isRevoked, issuerAddress)</text>
+
+  <!-- ================= EXTERNAL ENTITIES (Gane & Sarson rectangles) ================= -->
+  <!-- Doctor / Hospital Issuer -->
+  <g filter="url(#sh)">
+    <rect x="45" y="150" width="235" height="150" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.5"/>
+    <rect x="45" y="150" width="235" height="38" rx="10" fill="#1d4ed8"/>
+    <rect x="45" y="172" width="235" height="16" fill="#1d4ed8"/>
+  </g>
+  <text x="162" y="175" text-anchor="middle" class="entTitle">EXTERNAL ENTITY · E1</text>
+  <text x="162" y="216" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#0f172a">🏥 Doctor / Issuer</text>
+  <text x="162" y="242" text-anchor="middle" class="entSub">Authorized Hospital Wallet</text>
+  <text x="162" y="266" text-anchor="middle" class="entText">Issues &amp; revokes medical</text>
+  <text x="162" y="284" text-anchor="middle" class="entText">certificates via MetaMask</text>
+
+  <!-- Verifier / Employer -->
+  <g filter="url(#sh)">
+    <rect x="45" y="735" width="235" height="150" rx="10" fill="#ffffff" stroke="#047857" stroke-width="2.5"/>
+    <rect x="45" y="735" width="235" height="38" rx="10" fill="#047857"/>
+    <rect x="45" y="757" width="235" height="16" fill="#047857"/>
+  </g>
+  <text x="162" y="760" text-anchor="middle" class="entTitle">EXTERNAL ENTITY · E2</text>
+  <text x="162" y="801" text-anchor="middle" style="font-size:19px;font-weight:700;fill:#0f172a">🔍 Verifier</text>
+  <text x="162" y="827" text-anchor="middle" class="entSub">Employer / Institution</text>
+  <text x="162" y="851" text-anchor="middle" class="entText">Checks authenticity &amp;</text>
+  <text x="162" y="869" text-anchor="middle" class="entText">detects tampered fields</text>
+
+  <!-- ================= DFD PROCESSES (Rounded process boxes 1.0, 2.0, 3.0) ================= -->
+  <!-- Process 1.0: Issuer Interface -->
+  <g filter="url(#sh)">
+    <rect x="480" y="145" width="280" height="160" rx="22" fill="#ffffff" stroke="#2563eb" stroke-width="2.5"/>
+    <path d="M480,167 a22,22 0 0 1 22,-22 h236 a22,22 0 0 1 22,22 v20 h-280 z" fill="#2563eb"/>
+    <line x1="480" y1="187" x2="760" y2="187" stroke="#2563eb" stroke-width="2"/>
+  </g>
+  <text x="620" y="172" text-anchor="middle" class="procNum">PROCESS 1.0</text>
+  <text x="620" y="216" text-anchor="middle" class="procTitle">Issuer Interface</text>
+  <text x="620" y="238" text-anchor="middle" class="procSub">issue.html · revoke.html · MetaMask</text>
+  <text x="620" y="262" text-anchor="middle" class="entText">Collects inputs, saves local record,</text>
+  <text x="620" y="282" text-anchor="middle" class="entText">signs blockchain tx &amp; builds QR</text>
+
+  <!-- Process 2.0: SHA-256 Engine -->
+  <g filter="url(#sh)">
+    <rect x="480" y="440" width="280" height="150" rx="22" fill="#ffffff" stroke="#0891b2" stroke-width="2.5"/>
+    <path d="M480,462 a22,22 0 0 1 22,-22 h236 a22,22 0 0 1 22,22 v20 h-280 z" fill="#0891b2"/>
+    <line x1="480" y1="482" x2="760" y2="482" stroke="#0891b2" stroke-width="2"/>
+  </g>
+  <text x="620" y="467" text-anchor="middle" class="procNum">PROCESS 2.0</text>
+  <text x="620" y="510" text-anchor="middle" class="procTitle">SHA-256 Engine</text>
+  <text x="620" y="532" text-anchor="middle" class="procSub">computeHash() · CryptoJS</text>
+  <text x="620" y="555" text-anchor="middle" class="procMono">trim().toUpperCase().join("|")</text>
+  <text x="620" y="575" text-anchor="middle" class="procMono">→ 256-bit cryptographic digest</text>
+
+  <!-- Process 3.0: Verifier Portal -->
+  <g filter="url(#sh)">
+    <rect x="480" y="730" width="280" height="160" rx="22" fill="#ffffff" stroke="#059669" stroke-width="2.5"/>
+    <path d="M480,752 a22,22 0 0 1 22,-22 h236 a22,22 0 0 1 22,22 v20 h-280 z" fill="#059669"/>
+    <line x1="480" y1="772" x2="760" y2="772" stroke="#059669" stroke-width="2"/>
+  </g>
+  <text x="620" y="757" text-anchor="middle" class="procNum">PROCESS 3.0</text>
+  <text x="620" y="801" text-anchor="middle" class="procTitle">Verifier Portal</text>
+  <text x="620" y="823" text-anchor="middle" class="procSub">verify.html · app.js</text>
+  <text x="620" y="847" text-anchor="middle" class="entText">Loads record, recomputes hash,</text>
+  <text x="620" y="867" text-anchor="middle" class="entText">checks ledger &amp; expiry date</text>
+
+  <!-- ================= DATA STORES (Open-ended DFD stores D1, D2) ================= -->
+  <!-- Data Store D1: Local DB -->
+  <g filter="url(#sh)">
+    <rect x="1150" y="145" width="480" height="150" fill="#ffffff"/>
+    <rect x="1150" y="145" width="68" height="150" fill="#475569"/>
+    <path d="M1630,145 H1150 V295 H1630" fill="none" stroke="#475569" stroke-width="3"/>
+    <line x1="1218" y1="145" x2="1218" y2="295" stroke="#475569" stroke-width="3"/>
+  </g>
+  <text x="1184" y="226" text-anchor="middle" class="dsCode">D1</text>
+  <text x="1420" y="182" text-anchor="middle" class="dsTitle">Local DB (Off-Chain Storage)</text>
+  <text x="1420" y="204" text-anchor="middle" class="dsSub">Browser localStorage · Portable JSON File</text>
+  <rect x="1240" y="218" width="365" height="60" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="1254" y="240" class="procMono">• id · patient (name) · type</text>
+  <text x="1254" y="260" class="procMono">• issueDate · expiryDate · txHash</text>
+
+  <!-- Data Store D2: Smart Contract Ledger -->
+  <g filter="url(#sh)">
+    <rect x="1150" y="465" width="480" height="165" fill="#ffffff"/>
+    <rect x="1150" y="465" width="68" height="165" fill="#7c3aed"/>
+    <path d="M1630,465 H1150 V630 H1630" fill="none" stroke="#7c3aed" stroke-width="3"/>
+    <line x1="1218" y1="465" x2="1218" y2="630" stroke="#7c3aed" stroke-width="3"/>
+  </g>
+  <text x="1184" y="553" text-anchor="middle" class="dsCode">D2</text>
+  <text x="1420" y="502" text-anchor="middle" class="dsTitle">Smart Contract Ledger (On-Chain)</text>
+  <text x="1420" y="524" text-anchor="middle" class="dsSub">CertificateVerification.sol · Ganache (Chain ID 1337)</text>
+  <rect x="1240" y="538" width="365" height="76" rx="6" fill="#f5f3ff" stroke="#ddd6fe"/>
+  <text x="1254" y="558" class="procMono">• certificateId · certificateHash (bytes32)</text>
+  <text x="1254" y="578" class="procMono">• issuerAddress · timestamp (uint256)</text>
+  <text x="1254" y="598" class="procMono">• isActive (bool) · isRevoked (bool)</text>
+
+  <!-- ================= LEGEND ================= -->
+  <rect x="60" y="955" width="1570" height="58" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+  <g font-size="14" font-weight="600" fill="#1e293b">
+    <rect x="85" y="974" width="28" height="20" rx="3" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+    <text x="122" y="989">External Entity</text>
+    <rect x="255" y="974" width="28" height="20" rx="7" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+    <text x="292" y="989">Process (1.0–3.0)</text>
+    <path d="M460,974 H432 V994 H460" fill="#ffffff" stroke="#7c3aed" stroke-width="2.2"/><line x1="440" y1="974" x2="440" y2="994" stroke="#7c3aed" stroke-width="2.2"/>
+    <text x="470" y="989">Data Store (D1–D2)</text>
+    <line x1="635" y1="984" x2="675" y2="984" stroke="#2563eb" stroke-width="2.8"/><path d="M673,979 L683,984 L673,989 z" fill="#2563eb"/>
+    <text x="692" y="989">Issuance data flow</text>
+    <line x1="850" y1="984" x2="890" y2="984" stroke="#ea580c" stroke-width="2.6" stroke-dasharray="7 4"/><path d="M888,979 L898,984 L888,989 z" fill="#ea580c"/>
+    <text x="907" y="989">Revocation flow</text>
+    <line x1="1045" y1="984" x2="1085" y2="984" stroke="#0891b2" stroke-width="2.8"/><path d="M1083,979 L1093,984 L1083,989 z" fill="#0891b2"/>
+    <text x="1102" y="989">Hashing flow</text>
+    <line x1="1220" y1="984" x2="1260" y2="984" stroke="#059669" stroke-width="2.8"/><path d="M1258,979 L1268,984 L1258,989 z" fill="#059669"/>
+    <text x="1277" y="989">Verification data flow</text>
+  </g>
+</svg>

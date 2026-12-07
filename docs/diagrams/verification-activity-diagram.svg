@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="aG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+    <marker id="aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/></marker>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.11"/></filter>
+    <style>
+      .title { font-size: 32px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 16px; fill: #475569; }
+      .zone { font-size: 16px; font-weight: 700; fill: #334155; }
+      .act { font-size: 14.5px; font-weight: 700; fill: #0f172a; }
+      .mono { font-family: Menlo, Consolas, monospace; font-size: 12px; fill: #334155; }
+      .lbl { font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #ffffff; stroke-width: 6px; }
+      .fl { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#a); }
+      .flG { stroke: #059669; stroke-width: 2.6; fill: none; marker-end: url(#aG); }
+      .flR { stroke: #dc2626; stroke-width: 2.5; fill: none; marker-end: url(#aR); }
+      .badge { font-size: 15px; font-weight: 700; fill: #ffffff; }
+    </style>
+  </defs>
+  <rect width="1600" height="1040" fill="#f8fafc"/>
+  <text x="800" y="48" text-anchor="middle" class="title">Record Verification Activity Diagram</text>
+  <text x="800" y="76" text-anchor="middle" class="subtitle">Client-Side SHA-256 Hash Recalculation &amp; Ganache EVM Smart Contract Match Evaluation</text>
+
+  <!-- Two Phase Panels -->
+  <rect x="60" y="105" width="710" height="870" rx="16" fill="#ffffff" stroke="#0891b2" stroke-width="2.5"/>
+  <rect x="60" y="105" width="710" height="44" rx="16" fill="#0891b2"/>
+  <text x="415" y="133" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#ffffff">1. Client-Side Hash Recalculation (Browser · verify.html + app.js)</text>
+
+  <rect x="830" y="105" width="710" height="870" rx="16" fill="#ffffff" stroke="#7c3aed" stroke-width="2.5"/>
+  <rect x="830" y="105" width="710" height="44" rx="16" fill="#7c3aed"/>
+  <text x="1185" y="133" text-anchor="middle" style="font-size:17px;font-weight:700;fill:#ffffff">2. EVM Smart Contract Match Evaluation &amp; Verdict</text>
+
+  <!-- Client-side flows -->
+  <circle cx="415" cy="180" r="13" fill="#0f172a"/>
+  <path class="fl" d="M415,193 V224"/>
+  <path class="fl" d="M415,284 V320"/>
+  <!-- Decision local record exists -->
+  <path class="flR" d="M355,355 H195 V415"/>
+  <text x="275" y="345" text-anchor="middle" class="lbl" fill="#b91c1c">[No Record]</text>
+  <path class="flG" d="M415,390 V435"/>
+  <text x="455" y="415" class="lbl" fill="#047857">[Found]</text>
+  <path class="fl" d="M195,475 V555 H268"/>
+  <path class="fl" d="M415,495 V530"/>
+  <path class="fl" d="M415,590 V630"/>
+  <path class="fl" d="M415,700 V740"/>
+  <path class="fl" d="M415,810 V850"/>
+  <!-- Cross to EVM -->
+  <path class="fl" d="M565,882 H800 V245 H894"/>
+  <text x="682" y="870" text-anchor="middle" class="lbl" fill="#0e7490">eth_call (view, 0 gas)</text>
+
+  <!-- Client-side boxes -->
+  <g filter="url(#sh)" stroke-width="2">
+    <rect x="265" y="224" width="300" height="60" rx="22" fill="#ecfeff" stroke="#0891b2"/>
+    <polygon points="415,320 475,355 415,390 355,355" fill="#fef3c7" stroke="#d97706"/>
+    <rect x="68" y="415" width="200" height="60" rx="22" fill="#fff7ed" stroke="#ea580c"/>
+    <rect x="280" y="435" width="300" height="60" rx="22" fill="#ecfeff" stroke="#0891b2"/>
+    <rect x="265" y="530" width="300" height="60" rx="22" fill="#ecfeff" stroke="#0891b2"/>
+    <rect x="245" y="630" width="340" height="70" rx="22" fill="#e0f2fe" stroke="#0284c7"/>
+    <rect x="245" y="740" width="340" height="70" rx="22" fill="#e0f2fe" stroke="#0284c7"/>
+    <rect x="265" y="850" width="300" height="64" rx="22" fill="#f5f3ff" stroke="#7c3aed"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="415" y="250" class="act">Input Certificate ID (or ?id= from QR)</text>
+    <text x="415" y="270" class="mono">loadCertificate(id.trim().toUpperCase())</text>
+    <text x="415" y="359" class="mono" style="font-weight:700">in localStorage?</text>
+    <text x="168" y="442" class="act">Import JSON File</text>
+    <text x="168" y="461" class="mono">or manual field entry</text>
+    <text x="430" y="462" class="act">Auto-Populate Verification Form</text>
+    <text x="430" y="481" class="mono">patient, type, issueDate, expiryDate</text>
+    <text x="415" y="556" class="act">Optional Tamper-Test Edit</text>
+    <text x="415" y="576" class="mono">Verifier submits form values</text>
+    <text x="415" y="658" class="act">Build Canonical String</text>
+    <text x="415" y="678" class="mono">trim().toUpperCase().join("|")</text>
+    <text x="415" y="693" class="mono">"MED-101|ASHA PATEL|...|2027-11-03"</text>
+    <text x="415" y="768" class="act">Recalculate SHA-256 Digest</text>
+    <text x="415" y="790" class="mono">"0x" + CryptoJS.SHA256(canonical)</text>
+    <text x="415" y="877" class="act">Invoke Contract View Function</text>
+    <text x="415" y="897" class="mono">verifyCertificate(_id, _recomputedHash)</text>
+  </g>
+
+  <!-- EVM evaluation flows -->
+  <path class="fl" d="M1075,275 V320"/>
+  <!-- Decision 1: stored.timestamp == 0 -->
+  <path class="flR" d="M1155,360 H1318"/>
+  <text x="1235" y="350" text-anchor="middle" class="lbl" fill="#475569">[Yes: Not Issued]</text>
+  <path class="flG" d="M1075,400 V455"/>
+  <text x="1030" y="432" class="lbl" fill="#047857">[No: Exists]</text>
+
+  <!-- Decision 2: stored.isRevoked -->
+  <path class="flR" d="M1155,495 H1318"/>
+  <text x="1235" y="485" text-anchor="middle" class="lbl" fill="#9333ea">[Yes: Revoked]</text>
+  <path class="flG" d="M1075,535 V590"/>
+  <text x="1030" y="567" class="lbl" fill="#047857">[No: Active]</text>
+
+  <!-- Decision 3: stored.certificateHash == _hash -->
+  <path class="flR" d="M1155,630 H1318"/>
+  <text x="1235" y="620" text-anchor="middle" class="lbl" fill="#dc2626">[No: Mismatch]</text>
+  <path class="flG" d="M1075,670 V725"/>
+  <text x="1030" y="702" class="lbl" fill="#047857">[Yes: Match]</text>
+
+  <!-- Decision 4: today > expiryDate -->
+  <path class="flR" d="M1155,765 H1318"/>
+  <text x="1235" y="755" text-anchor="middle" class="lbl" fill="#d97706">[Yes: Past Expiry]</text>
+  <path class="flG" d="M1075,805 V860"/>
+  <text x="1030" y="836" class="lbl" fill="#047857">[No: Within Date]</text>
+
+  <!-- Merge to final -->
+  <path class="fl" d="M1420,388 H1510 V940 H1218"/>
+  <path class="fl" d="M1420,523 H1510"/>
+  <path class="fl" d="M1420,658 H1510"/>
+  <path class="fl" d="M1420,793 H1510"/>
+  <path class="flG" d="M1075,916 V940 H1172"/>
+
+  <!-- EVM boxes & diamonds -->
+  <g filter="url(#sh)" stroke-width="2">
+    <rect x="900" y="215" width="350" height="60" rx="22" fill="#f5f3ff" stroke="#7c3aed"/>
+    <polygon points="1075,320 1155,360 1075,400 995,360" fill="#fef3c7" stroke="#d97706"/>
+    <polygon points="1075,455 1155,495 1075,535 995,495" fill="#fef3c7" stroke="#d97706"/>
+    <polygon points="1075,590 1155,630 1075,670 995,630" fill="#fef3c7" stroke="#d97706"/>
+    <polygon points="1075,725 1155,765 1075,805 995,765" fill="#fef3c7" stroke="#d97706"/>
+
+    <!-- Verdict pills -->
+    <rect x="1320" y="332" width="170" height="56" rx="16" fill="#475569"/>
+    <rect x="1320" y="467" width="170" height="56" rx="16" fill="#9333ea"/>
+    <rect x="1320" y="602" width="170" height="56" rx="16" fill="#dc2626"/>
+    <rect x="1320" y="737" width="170" height="56" rx="16" fill="#d97706"/>
+    <rect x="975" y="860" width="200" height="56" rx="16" fill="#16a34a"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="1075" y="242" class="act">Lookup Storage Mapping</text>
+    <text x="1075" y="262" class="mono">Certificate storage stored = certificates[_id]</text>
+    <text x="1075" y="364" class="mono" style="font-weight:700">timestamp == 0?</text>
+    <text x="1075" y="499" class="mono" style="font-weight:700">isRevoked == true?</text>
+    <text x="1075" y="627" class="mono" style="font-weight:700">stored.hash ==</text>
+    <text x="1075" y="643" class="mono" style="font-weight:700">recomputedHash?</text>
+    <text x="1075" y="762" class="mono" style="font-weight:700">today &gt;</text>
+    <text x="1075" y="778" class="mono" style="font-weight:700">expiryDate?</text>
+
+    <text x="1405" y="357" class="badge">NOT FOUND</text>
+    <text x="1405" y="375" style="font-size:11.5px;fill:#e2e8f0">No on-chain proof</text>
+    <text x="1405" y="492" class="badge">REVOKED</text>
+    <text x="1405" y="510" style="font-size:11.5px;fill:#f3e8ff">Cancelled by issuer</text>
+    <text x="1405" y="627" class="badge">INVALID</text>
+    <text x="1405" y="645" style="font-size:11.5px;fill:#fee2e2">Tampered data</text>
+    <text x="1405" y="762" class="badge">EXPIRED</text>
+    <text x="1405" y="780" style="font-size:11.5px;fill:#fef3c7">Hash OK · Date past</text>
+    <text x="1075" y="885" class="badge">VALID CERTIFICATE</text>
+    <text x="1075" y="904" style="font-size:12px;fill:#dcfce7">Authentic · Active · Unmodified</text>
+  </g>
+
+  <circle cx="1195" cy="940" r="14" fill="none" stroke="#0f172a" stroke-width="3"/>
+  <circle cx="1195" cy="940" r="8" fill="#0f172a"/>
+</svg>

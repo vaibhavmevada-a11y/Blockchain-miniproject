@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+    <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.11"/></filter>
+    <style>
+      .title { font-size: 32px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-size: 16px; fill: #475569; }
+      .laneH { font-size: 17px; font-weight: 700; fill: #ffffff; }
+      .act { font-size: 14px; font-weight: 600; fill: #0f172a; }
+      .actSub { font-size: 12px; fill: #475569; font-family: Menlo, Consolas, monospace; }
+      .lbl { font-size: 12.5px; font-weight: 700; fill: #1e293b; paint-order: stroke; stroke: #ffffff; stroke-width: 6px; }
+      .fl { stroke: #334155; stroke-width: 2.4; fill: none; marker-end: url(#arr); }
+      .flB { stroke: #2563eb; stroke-width: 2.5; fill: none; marker-end: url(#arrB); }
+      .flG { stroke: #059669; stroke-width: 2.5; fill: none; marker-end: url(#arrG); }
+      .flO { stroke: #ea580c; stroke-width: 2.5; stroke-dasharray: 7 4; fill: none; marker-end: url(#arrO); }
+    </style>
+  </defs>
+  <rect width="1600" height="1060" fill="#f8fafc"/>
+  <text x="800" y="48" text-anchor="middle" class="title">End-to-End Medical Certificate Workflow Activity Diagram</text>
+  <text x="800" y="76" text-anchor="middle" class="subtitle">UML Swimlane Activity Flow Across Issuer (Doctor), Client Web App, Ganache Smart Contract, and Verifier</text>
+
+  <!-- Swimlanes -->
+  <g stroke="#cbd5e1" stroke-width="2" fill="#ffffff">
+    <rect x="60" y="100" width="370" height="900"/>
+    <rect x="430" y="100" width="370" height="900"/>
+    <rect x="800" y="100" width="370" height="900"/>
+    <rect x="1170" y="100" width="370" height="900"/>
+  </g>
+  <rect x="60" y="100" width="370" height="44" fill="#2563eb"/><text x="245" y="128" text-anchor="middle" class="laneH">🏥 Doctor / Issuer</text>
+  <rect x="430" y="100" width="370" height="44" fill="#0891b2"/><text x="615" y="128" text-anchor="middle" class="laneH">💻 Web UI &amp; Crypto Engine</text>
+  <rect x="800" y="100" width="370" height="44" fill="#7c3aed"/><text x="985" y="128" text-anchor="middle" class="laneH">⛓️ Ganache Smart Contract</text>
+  <rect x="1170" y="100" width="370" height="900" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+  <rect x="1170" y="100" width="370" height="44" fill="#059669"/><text x="1355" y="128" text-anchor="middle" class="laneH">🔍 Verifier / Employer</text>
+
+  <!-- Flows -->
+  <path class="flB" d="M245,186 V218"/>
+  <path class="flB" d="M245,274 V308"/>
+  <path class="flB" d="M365,336 H488"/>
+  <path class="flB" d="M615,364 V408"/>
+  <path class="flB" d="M495,436 H365"/>
+  <path class="flB" d="M245,464 V510 H852"/>
+  <path class="flB" d="M985,538 V575"/>
+  <!-- Decision duplicate/authorized -->
+  <path class="flO" d="M945,605 H615 V566"/>
+  <text x="790" y="596" text-anchor="middle" class="lbl" fill="#c2410c">[Duplicate ID / Unauthorized]</text>
+  <path class="flB" d="M985,635 V675"/>
+  <text x="1032" y="658" class="lbl" fill="#1d4ed8">[Valid &amp; Unique]</text>
+  <path class="flB" d="M852,703 H748"/>
+  <path class="flG" d="M748,712 H1222"/>
+  <!-- Verifier flow -->
+  <path class="flG" d="M1355,731 V775"/>
+  <path class="flG" d="M1222,803 H748"/>
+  <path class="flG" d="M748,830 H852"/>
+  <path class="flG" d="M1118,830 H1222"/>
+  <path class="flG" d="M1355,908 V925"/>
+  <!-- Optional Revoke branch -->
+  <path class="flO" d="M245,760 V802"/>
+  <path class="flO" d="M378,830 H985 V731"/>
+  <text x="245" y="752" text-anchor="middle" class="lbl" fill="#c2410c">Optional Revocation</text>
+
+  <!-- Start Node -->
+  <circle cx="245" cy="172" r="14" fill="#0f172a"/>
+
+  <!-- Activities -->
+  <g filter="url(#sh)" stroke-width="2">
+    <rect x="115" y="220" width="260" height="54" rx="22" fill="#eff6ff" stroke="#2563eb"/>
+    <rect x="115" y="308" width="260" height="56" rx="22" fill="#eff6ff" stroke="#2563eb"/>
+    <rect x="485" y="308" width="260" height="56" rx="22" fill="#ecfeff" stroke="#0891b2"/>
+    <rect x="485" y="408" width="260" height="56" rx="22" fill="#ecfeff" stroke="#0891b2"/>
+    <rect x="115" y="408" width="260" height="56" rx="22" fill="#fff7ed" stroke="#ea580c"/>
+    <rect x="855" y="482" width="260" height="56" rx="22" fill="#f5f3ff" stroke="#7c3aed"/>
+    <!-- Decision diamond -->
+    <polygon points="985,575 1025,605 985,635 945,605" fill="#fef3c7" stroke="#d97706"/>
+    <rect x="485" y="510" width="260" height="54" rx="22" fill="#fef2f2" stroke="#dc2626"/>
+    <rect x="855" y="675" width="260" height="56" rx="22" fill="#f5f3ff" stroke="#7c3aed"/>
+    <rect x="485" y="675" width="260" height="56" rx="22" fill="#ecfeff" stroke="#0891b2"/>
+    <rect x="1225" y="675" width="260" height="56" rx="22" fill="#ecfdf5" stroke="#059669"/>
+    <rect x="1225" y="775" width="260" height="56" rx="22" fill="#ecfdf5" stroke="#059669"/>
+    <rect x="485" y="790" width="260" height="62" rx="22" fill="#ecfeff" stroke="#0891b2"/>
+    <rect x="855" y="790" width="260" height="62" rx="22" fill="#f5f3ff" stroke="#7c3aed"/>
+    <rect x="1225" y="852" width="260" height="56" rx="22" fill="#d1fae5" stroke="#059669"/>
+    <rect x="115" y="802" width="260" height="56" rx="22" fill="#fff7ed" stroke="#ea580c"/>
+  </g>
+
+  <g text-anchor="middle">
+    <text x="245" y="244" class="act">Connect MetaMask Wallet</text>
+    <text x="245" y="262" class="actSub">Ganache Chain ID 1337</text>
+    <text x="245" y="333" class="act">Enter Certificate Details</text>
+    <text x="245" y="351" class="actSub">ID, Patient, Type, Dates</text>
+
+    <text x="615" y="333" class="act">Canonicalize &amp; Hash</text>
+    <text x="615" y="351" class="actSub">CryptoJS.SHA256 → bytes32</text>
+    <text x="615" y="433" class="act">Save Off-Chain Record</text>
+    <text x="615" y="451" class="actSub">localStorage (private data)</text>
+
+    <text x="245" y="433" class="act">Confirm &amp; Sign Tx</text>
+    <text x="245" y="451" class="actSub">MetaMask issueCertificate()</text>
+
+    <text x="985" y="507" class="act">Validate Issuer &amp; ID</text>
+    <text x="985" y="525" class="actSub">authorizedIssuers &amp; timestamp==0</text>
+    <text x="615" y="534" class="act" fill="#b91c1c">Revert &amp; Show Error</text>
+    <text x="615" y="552" class="actSub">friendlyError() in UI</text>
+
+    <text x="985" y="700" class="act">Store Proof &amp; Emit Event</text>
+    <text x="985" y="718" class="actSub">CertificateIssued(id, hash)</text>
+
+    <text x="615" y="700" class="act">Render Tx Receipt &amp; QR</text>
+    <text x="615" y="718" class="actSub">qrcode.js + Export JSON</text>
+
+    <text x="1355" y="700" class="act">Scan QR or Enter Cert ID</text>
+    <text x="1355" y="718" class="actSub">verify.html?id=MED-101</text>
+    <text x="1355" y="800" class="act">Load / Edit Details</text>
+    <text x="1355" y="818" class="actSub">Import JSON or Tamper Test</text>
+
+    <text x="615" y="817" class="act">Recompute SHA-256</text>
+    <text x="615" y="837" class="actSub">computeHash(submittedData)</text>
+    <text x="985" y="817" class="act">Evaluate On-Chain Proof</text>
+    <text x="985" y="837" class="actSub">verifyCertificate(id, hash)</text>
+
+    <text x="1355" y="877" class="act">Display Final Verdict</text>
+    <text x="1355" y="895" class="actSub">VALID / INVALID / REVOKED / EXPIRED</text>
+
+    <text x="245" y="827" class="act">Sign revokeCertificate(id)</text>
+    <text x="245" y="845" class="actSub">Original issuer sets isRevoked=true</text>
+  </g>
+
+  <!-- Final Node -->
+  <circle cx="1355" cy="942" r="15" fill="none" stroke="#0f172a" stroke-width="3"/>
+  <circle cx="1355" cy="942" r="9" fill="#0f172a"/>
+</svg>

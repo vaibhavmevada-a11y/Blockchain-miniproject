@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MedCert Verify — Engineering Viva Supplement</title>
+  <style>
+    @page { size: Letter; margin: 0.62in; }
+    :root {
+      color-scheme: light;
+      --navy: #123457;
+      --blue: #1768a6;
+      --ink: #243746;
+      --muted: #536879;
+      --line: #d3e0e9;
+      --pale: #f1f7fb;
+      --green: #176b48;
+      --amber: #8a5700;
+      --red: #9c2a22;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0 auto;
+      max-width: 8.5in;
+      color: var(--ink);
+      background: white;
+      font: 10.4pt/1.48 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    }
+    h1, h2, h3 { color: var(--navy); line-height: 1.18; }
+    h1 { font-size: 30pt; margin: 0 0 12pt; }
+    h2 { font-size: 20pt; margin: 0 0 12pt; padding-bottom: 5pt; border-bottom: 2px solid var(--blue); }
+    h3 { font-size: 13pt; margin: 17pt 0 5pt; }
+    p { margin: 5pt 0 9pt; }
+    ul, ol { margin: 5pt 0 10pt; padding-left: 20pt; }
+    li { margin: 3pt 0; }
+    strong { color: var(--navy); }
+    code { font: 9pt ui-monospace, SFMono-Regular, Menlo, monospace; color: #233f5a; }
+    figure { margin: 12pt 0; break-inside: avoid; }
+    figure img { display: block; width: 100%; max-height: 6.5in; object-fit: contain; }
+    figcaption { margin-top: 5pt; text-align: center; color: var(--muted); font-size: 8.5pt; }
+    table { width: 100%; border-collapse: collapse; margin: 8pt 0 13pt; font-size: 9pt; }
+    th { background: var(--navy); color: white; text-align: left; }
+    th, td { border: 1px solid var(--line); padding: 6pt 7pt; vertical-align: top; }
+    tr { break-inside: avoid; }
+    .cover { min-height: 9.5in; display: flex; flex-direction: column; justify-content: center; }
+    .eyebrow { color: var(--blue); font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; }
+    .subtitle { max-width: 6.6in; color: var(--muted); font-size: 15pt; }
+    .callout { padding: 10pt 12pt; margin: 12pt 0; background: var(--pale); border-left: 4px solid var(--blue); break-inside: avoid; }
+    .good { border-left-color: var(--green); }
+    .caution { border-left-color: var(--amber); }
+    .answer { padding: 8pt 11pt; margin: 6pt 0 12pt; border: 1px solid var(--line); border-radius: 5pt; background: #fbfdfe; }
+    .answer p:last-child { margin-bottom: 0; }
+    .page-break { break-before: page; }
+    .small { color: var(--muted); font-size: 8.5pt; }
+    .screens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10pt; align-items: start; }
+    .screens figure img { height: 4.8in; object-fit: contain; object-position: top; border: 1px solid var(--line); }
+    .screens figure { margin: 4pt 0; }
+    .screens figcaption { font-size: 8pt; }
+    .pill { display: inline-block; padding: 2pt 6pt; border-radius: 10pt; background: #e8f3fa; color: var(--blue); font-size: 8pt; font-weight: 700; }
+    @media screen {
+      body { padding: 0.6in; box-shadow: 0 0 18px #18344a22; }
+      .cover { min-height: 8.8in; }
+    }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <p class="eyebrow">Interview preparation · Engineering perspective</p>
+    <h1>MedCert Verify</h1>
+    <p class="subtitle">Design choices, trade-offs, trust boundaries, and rigorous answers to the engineering questions a project guide may ask.</p>
+    <div class="callout">
+      <p><strong>Use with the Project Viva Guide.</strong>
+      That guide walks through every source file and function. This supplement focuses on why the current design can be defended, what it does not guarantee, and how to discuss improvements responsibly.</p>
+    </div>
+    <p>This is an academic local-chain prototype. The explanations below are reasoned engineering justifications for the implementation; they should not be presented as a documented record of the original team's decision process unless the team confirms that history.</p>
+    <p class="small">Prepared from the checked-in Solidity contract, browser application, Node scripts, diagrams, and the running UI pages.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>1. Architecture at a glance</h2>
+    <p>The core design separates a <strong>private record</strong> from a <strong>public integrity proof</strong>. The issuer's browser hashes certificate fields; MetaMask signs a state-changing transaction; Ganache executes the contract. During verification, the browser hashes the available record again and asks the contract to compare the proof.</p>
+    <figure>
+      <img src="diagrams/system-architecture.png" alt="System architecture showing issuer form, local storage, SHA-256, MetaMask, Ganache, and verifier">
+      <figcaption>Repository architecture diagram. Blue paths issue a proof; green dashed paths read and verify it.</figcaption>
+    </figure>
+    <div class="callout caution">
+      <p><strong>Be precise about the privacy claim.</strong> Patient fields are not written to this contract, but localStorage is not encrypted or shared storage. The certificate ID and hash are public chain data, and a hash is not encryption.</p>
+    </div>
+    <h3>Trust boundaries to explain</h3>
+    <ul>
+      <li><strong>Issuer/browser:</strong> chooses the fields and canonicalizes them. The system does not independently confirm that the medical facts are true.</li>
+      <li><strong>Wallet/account:</strong> signs issue/revoke transactions. Contract permissions associate an action with an address, not automatically with a legally verified hospital.</li>
+      <li><strong>Smart contract:</strong> enforces ID uniqueness, authorized issuance, hash matching, and original-issuer revocation.</li>
+      <li><strong>Verifier/local record:</strong> supplies the fields used to recompute the hash. Another browser needs an imported JSON record.</li>
+      <li><strong>Browser clock:</strong> determines `EXPIRED`; the contract does not store or evaluate expiry dates.</li>
+    </ul>
+  </section>
+
+  <section class="page-break">
+    <h2>2. Why these components?</h2>
+    <p>Answer in terms of the problem each component solves, then state the cost or limitation. That sounds more credible than saying a technology is simply “secure” or “best.”</p>
+    <table>
+      <thead><tr><th>Component</th><th>Reasonable engineering rationale</th><th>Trade-off / boundary</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Solidity contract</strong></td><td>Moves shared rules—ID uniqueness, issuer checks, revocation, and hash comparison—to code executed by the EVM rather than trusting one browser.</td><td>Contract rules are hard to change after deployment; a contract does not validate real-world medical facts.</td></tr>
+        <tr><td><strong>Ganache</strong></td><td>Provides an Ethereum-compatible local chain, fast transactions, test accounts, and predictable lab demonstrations without real funds.</td><td>It is a development chain, not independent production consensus, resilient infrastructure, or a public verification service.</td></tr>
+        <tr><td><strong>MetaMask</strong></td><td>Keeps signing keys outside the page and asks a user to approve state-changing transactions.</td><td>Users can reject, select the wrong account, or connect to the wrong chain; the app must handle those cases.</td></tr>
+        <tr><td><strong>ethers.js v5</strong></td><td>Provides the browser provider/signer and contract ABI interface so JavaScript can call Solidity functions without manually encoding RPC payloads.</td><td>The repository uses the v5 API/CDN build; version changes need compatible code and dependency management.</td></tr>
+        <tr><td><strong>SHA-256</strong></td><td>Produces a deterministic 32-byte digest familiar to standard cryptographic tooling. The frontend and test script can compute it consistently.</td><td>It is not encryption or a signature. Do not mix it with Ethereum's Keccak-256; both parties must use exactly the same canonicalization.</td></tr>
+        <tr><td><strong><code>bytes32</code></strong></td><td>Matches the 32-byte SHA-256 digest in a compact, fixed-width Solidity value.</td><td>The contract sees only bytes, not the underlying certificate fields or their semantics.</td></tr>
+        <tr><td><strong>Vanilla HTML/CSS/JS</strong></td><td>Keeps a small demonstration inspectable and avoids a build framework or server API.</td><td>Shared validation, typing, state management, and testability become harder as the app grows.</td></tr>
+        <tr><td><strong>localStorage + JSON</strong></td><td>A browser-only prototype can save private fields without building a database or API. Export/import supports a second browser during a demo.</td><td>It is origin-specific, user-editable, not encrypted, can be erased, and does not provide controlled sharing or backups.</td></tr>
+        <tr><td><strong>QR code</strong></td><td>Makes it convenient to open the verifier page with a certificate ID prefilled.</td><td>It carries a URL and ID, not the record. A localhost URL will not work from a separate phone without a reachable host.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout good">
+      <p><strong>Strong answer pattern:</strong> “We chose X because it addresses Y in this prototype. The trade-off is Z, so we would change or constrain it before production.”</p>
+    </div>
+  </section>
+
+  <section class="page-break">
+    <h2>3. What the contract is responsible for</h2>
+    <figure>
+      <img src="diagrams/issuance-sequence-diagram.png" alt="Certificate issuance sequence diagram">
+      <figcaption>Issuance sequence: the transaction is confirmed before the browser saves private details and creates the QR code.</figcaption>
+    </figure>
+    <h3>Why record both issuer and status?</h3>
+    <p>The contract records the address that created the proof. Revocation checks that <code>msg.sender</code> matches this address, so an unrelated account cannot revoke it. The active/revoked flags let the verifier distinguish a revoked record from a simple hash mismatch. In the current code, successful revocation updates both flags together.</p>
+    <h3>Why reject duplicate IDs?</h3>
+    <p>A certificate ID is the mapping key. Rejecting a second issue prevents a later transaction from silently replacing the first proof. The code uses a zero issuance timestamp as its existence sentinel. A clearer future schema could use an explicit <code>exists</code> flag or an enum status, especially if lifecycle states become more complex.</p>
+    <h3>Why emit events?</h3>
+    <p><code>CertificateIssued</code> and <code>CertificateRevoked</code> make lifecycle actions discoverable in transaction logs and useful for demonstrations or indexing. Events are not a replacement for contract state: the verifier calls the mapping-backed function to get the current result.</p>
+    <h3>Why is verification a <code>view</code> call?</h3>
+    <p>Verification only reads the mapping and compares values. The frontend makes an RPC read call rather than submitting a state-changing transaction, so the verifier does not pay a transaction fee for this direct check. Issuance and revocation alter state and need signed transactions.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>4. Interview questions: design and behavior</h2>
+    <h3>Q1. Why use a blockchain instead of a regular database?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The educational goal is to demonstrate a shared, append-only proof and contract-enforced issuer/revocation rules. A normal database could also store hashes, and would likely be simpler and cheaper for a single organization. Blockchain is justified here as the project subject and a way to demonstrate independent verification—not as an automatic improvement for every healthcare system.”</p></div>
+    <h3>Q2. What exactly does a matching hash prove?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “It shows that these normalized fields produce the same digest that was registered at issuance. It detects changes relative to that proof. It does not encrypt the details, prove their truth, or prove that a real-world hospital issued them unless issuer identity is separately established.”</p></div>
+    <h3>Q3. Why put the ID on-chain if privacy matters?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The contract needs a lookup key and the UI uses an ID for QR routing. But IDs are public and can be linkable. A real design would use a random opaque identifier, avoid personal information in IDs, assess whether even the hash leaks guesses about low-entropy data, and consider a privacy-preserving commitment scheme.”</p></div>
+    <h3>Q4. Why does the hash include field normalization?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The same data must produce the same byte sequence on issue and verify. Trimming and uppercasing reduce differences caused by whitespace or case, and dates use the browser's date-input value. The exact ordered format is a protocol: changing it requires versioning and tests. A more robust encoding would use explicit field boundaries or typed structured encoding to avoid delimiter ambiguity.”</p></div>
+    <h3>Q5. Why not use Ethereum Keccak-256?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The project selected SHA-256 for the off-chain fingerprint and computes it consistently in CryptoJS and Node. Ethereum's Keccak-256 is a different algorithm. Either choice can work for a design, but issue and verification must never disagree. We should not claim they are interchangeable.”</p></div>
+    <h3>Q6. What does MetaMask add?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “It supplies the account and signs transactions without embedding the private key in the application. The contract still enforces the issuer rules. The UI must handle user rejection, chain changes, wrong accounts, unavailable wallet, and RPC failures.”</p></div>
+    <h3>Q7. What happens if localStorage is cleared after issuance?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The chain retains the ID and hash, but not the patient details needed to recompute that hash. The current app cannot reconstruct the private details; the issuer needs a JSON backup. This is a prototype limitation and motivates a secure, access-controlled off-chain record service.”</p></div>
+    <h3>Q8. Does the smart contract check expiry?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “No. The contract does not receive the expiry date. The browser checks the date in its local record after a matching proof is returned. This means expiry behavior depends on the client implementation and clock, not a consensus rule.”</p></div>
+    <h3>Q9. How are new issuers authorized?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The contract owner calls <code>addIssuer()</code>, but the current web UI has no control for it. The deployer begins as owner and first authorized issuer. The demo can use that account; a fuller workflow needs an admin UI or documented contract-tool procedure and stronger identity governance.”</p></div>
+    <h3>Q10. Is a read-only call completely free?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The user does not submit a transaction or pay a transaction fee for this direct <code>view</code> call. A node still performs computation and infrastructure may have costs; ‘no gas’ is shorthand for no user-paid on-chain transaction in this local demo.”</p></div>
+  </section>
+
+  <section class="page-break">
+    <h2>5. Interview questions: reliability and quality</h2>
+    <h3>Q11. What happens if the chain transaction succeeds but saving local data fails?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The contract proof may exist while the browser record is missing. The app waits for the receipt before saving locally, which avoids saving an unconfirmed issuance, but it cannot make the two systems atomic. A production architecture needs a recoverable record workflow, durable off-chain storage, and reconciliation.”</p></div>
+    <h3>Q12. Is the UI input validation enough?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “No. HTML required fields and the issue-date check improve the demo UX, but the contract validates only issuer permission, nonempty ID, and duplicate ID. It does not validate date formats or medical data. Validation should be shared, explicit, and tested at every trust boundary; contract rules should cover any invariant that must hold regardless of client.”</p></div>
+    <h3>Q13. What risks remain in import/export?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The import path checks that the file parses as JSON, but not the record schema, version, or consistency. It replaces the existing localStorage value. A robust version should validate shape and field types, support versioned migration, detect conflicts, confirm destructive replacement, and avoid treating imported data as trusted until the chain check passes.”</p></div>
+    <h3>Q14. What does the current test suite prove?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The repository's <code>npm test</code> exercises seven contract-level lifecycle outcomes against Ganache and passed in the reviewed run. It is an end-to-end contract test, not unit coverage for browser functions or a full UI acceptance test. We separately checked JavaScript syntax, compiled the current Solidity source, and confirmed the local pages render. We could not finish the MetaMask transaction flow in the browser because MetaMask was unavailable.”</p></div>
+    <h3>Q15. What edge cases should tests add?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “I would add canonicalization vectors, empty/whitespace IDs, duplicate IDs, malformed imports, localStorage unavailable/corrupt, wallet rejection, wrong chain, wrong issuer, already-revoked behavior, boundary dates/time zones, QR origin behavior, and browser tests for each result state. Tests should compile the checked-in contract and use a fresh isolated chain so stale deployment artifacts cannot hide a mismatch.”</p></div>
+    <h3>Q16. Is the QR enough for another person to verify?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “No. It contains a verification URL and ID. The other browser still needs the private JSON record to recompute the hash, and a localhost URL is only reachable on the computer that hosts it. A deployable demo needs a reachable URL and a secure process to provide the off-chain details.”</p></div>
+    <h3>Q17. Why keep both <code>isActive</code> and <code>isRevoked</code>?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “The code can distinguish active from revoked explicitly, but the flags are partly redundant: the current revoke path sets <code>isActive = false</code> and <code>isRevoked = true</code> together. If more states are added, an enum such as Active/Revoked could reduce inconsistent combinations. For the demo, the simple flags are easy to explain.”</p></div>
+  </section>
+
+  <section class="page-break">
+    <h2>6. The current screens, and how to discuss them</h2>
+    <p>These are clean form screenshots from the running local UI. They illustrate the page responsibilities; they are not evidence that a wallet transaction completed.</p>
+    <div class="screens">
+      <figure><img src="diagrams/ui-issue-screenshot.png" alt="Blank issue certificate form"><figcaption>Issue: enter details; private fields are kept in browser storage.</figcaption></figure>
+      <figure><img src="diagrams/ui-verify-screenshot.png" alt="Blank verification form"><figcaption>Verify: load details and optionally edit them for a tamper demonstration.</figcaption></figure>
+      <figure><img src="diagrams/ui-revoke-screenshot.png" alt="Blank revoke form"><figcaption>Revoke: submit an ID using the original issuer account.</figcaption></figure>
+    </div>
+    <div class="callout caution">
+      <p><strong>Demo readiness:</strong> the captured issue page is blank and the wallet was not connected during capture. Before presenting, check Ganache, chain ID 1337, the deployed contract address, MetaMask account, and the browser's ability to load the external scripts.</p>
+    </div>
+  </section>
+
+  <section class="page-break">
+    <h2>7. Verification decision path</h2>
+    <figure>
+      <img src="diagrams/verification-activity-diagram.png" alt="Verification activity diagram">
+      <figcaption>Implementation order matters: local record, chain existence, revocation, hash match, then browser-side expiry.</figcaption>
+    </figure>
+    <h3>Explain the verdict order accurately</h3>
+    <ol>
+      <li>No private record in this browser: the app reports `NOT FOUND` locally and asks for import.</li>
+      <li>No on-chain issuer address: the contract has no proof for that ID, so the UI reports `NOT FOUND`.</li>
+      <li>Revoked on-chain: show `REVOKED` before interpreting a hash mismatch.</li>
+      <li>Hash mismatch or inactive status: show `INVALID`.</li>
+      <li>Matching proof but local expiry date has passed: show `EXPIRED`.</li>
+      <li>Otherwise: show `VALID`.</li>
+    </ol>
+    <p><span class="pill">Important</span> `EXPIRED` means the proof matches but the document is past its date according to the browser. It is not a separate on-chain status.</p>
+  </section>
+
+  <section class="page-break">
+    <h2>8. Claims to avoid—and better wording</h2>
+    <h3>Q18. What would you improve first?</h3>
+    <div class="answer"><p><strong>Answer:</strong> “First, make the demonstration reproducible: a documented clean deployment, explicit network/address checks, and automated tests against a freshly compiled contract. Next, formalize and validate the canonical record schema and import process, clarify expiry policy, and expose issuer administration. Before real use, replace localStorage with a secure controlled record service and establish verified issuer identities, privacy review, and operational monitoring.”</p></div>
+    <table>
+      <thead><tr><th>Avoid saying</th><th>Say this instead</th></tr></thead>
+      <tbody>
+        <tr><td>“The system is HIPAA/GDPR compliant.”</td><td>“This is a demo. Compliance would require legal, privacy, security, and operational controls that this repository does not implement.”</td></tr>
+        <tr><td>“The patient data is private because it is hashed.”</td><td>“The fields are stored off-chain in localStorage. Hashing supports integrity comparison; it is not encryption.”</td></tr>
+        <tr><td>“The blockchain proves the certificate is genuine.”</td><td>“It proves the submitted fields match a proof registered by a particular chain address. Real-world issuer identity and medical truth are outside this prototype.”</td></tr>
+        <tr><td>“Verification is free.”</td><td>“The verifier makes a read-only call and does not submit a user-paid transaction in this local demo.”</td></tr>
+        <tr><td>“We completed UAT.”</td><td>“Contract scenarios and page rendering were checked. Full browser acceptance with MetaMask still needs a live demonstration.”</td></tr>
+        <tr><td>“We have full unit-test coverage.”</td><td>“The current automated test is an end-to-end Ganache test covering seven outcomes; isolated frontend unit tests are not included.”</td></tr>
+      </tbody>
+    </table>
+    <div class="callout good">
+      <p><strong>Accountability is an engineering strength.</strong> State what was verified, what the evidence was, what is a known limitation, and what you would do next. Do not imply that a planned production safeguard already exists.</p>
+    </div>
+    <h3>One-minute closing statement</h3>
+    <p>“This project demonstrates a useful separation of concerns: a browser creates a deterministic fingerprint, MetaMask authorizes state changes, and a Solidity contract enforces issuance and revocation rules. The current implementation is a local educational prototype: private details depend on browser storage, expiry is evaluated client-side, and real issuer identity is not established. We validated the main contract scenarios on Ganache and identified the extra work needed for reliable, privacy-aware deployment.”</p>
+  </section>
+</body>
+</html>
