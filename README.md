@@ -1,5 +1,7 @@
 # MedCert Verify — Blockchain-Based Medical Certificate Verification System
 
+[![DeepSweep](https://api.deepsweep.ai/v1/badge/grade/a0183c4406c3a592)](https://platform.deepsweep.ai/badge/a0183c4406c3a592)
+
 A full-stack, privacy-preserving medical certificate issuance and verification platform built with **Solidity**, **Ganache**, **MetaMask**, **Node.js (Express + SQLite)**, and **bcrypt**.
 
 Patient details never touch the blockchain — only a tamper-evident **SHA-256 fingerprint (`bytes32`)**, certificate ID, issuer wallet address, timestamp, and revocation status are stored on-chain, while role-based access control (**Super Admin → Issuer → User**) ensures only verified issuers can publish or revoke certificates.
