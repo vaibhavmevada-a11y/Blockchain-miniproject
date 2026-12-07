@@ -1,16 +1,27 @@
 /* Role-based authentication, header navigation, login/signup, and history page logic. */
 window.currentUser = null;
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "className") node.className = v;
+    else if (k === "dataset") Object.assign(node.dataset, v);
+    else node.setAttribute(k, String(v));
+  }
+  for (const child of children) {
+    if (child === undefined || child === null || child === false) continue;
+    node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+  }
+  return node;
 }
 
 function showAuthStatus(type, title, message) {
-  const el = document.querySelector("#authResult");
-  if (!el) return;
-  el.className = `status-card ${type}`;
-  el.innerHTML = `<strong>${escapeHtml(title)}</strong><span>${escapeHtml(message)}</span>`;
-  el.hidden = false;
+  const box = document.querySelector("#authResult");
+  if (!box) return;
+  box.className = `status-card ${type}`;
+  box.replaceChildren(el("strong", {}, title), el("span", {}, message));
+  box.hidden = false;
 }
 
 async function fetchCurrentUser() {
@@ -35,11 +46,18 @@ function applyRoleUI(user) {
 
   if (!user) {
     if (!isAuthPage) {
-      nav.innerHTML = `<a class="${page === "index.html" ? "active" : ""}" href="index.html">Home</a><a href="login.html">Login</a><a href="signup.html">Sign Up</a>`;
+      nav.replaceChildren(
+        el("a", { className: page === "index.html" ? "active" : "", href: "index.html" }, "Home"),
+        el("a", { href: "login.html" }, "Login"),
+        el("a", { href: "signup.html" }, "Sign Up")
+      );
     }
     const homeActions = document.querySelector("#homeActions");
     if (homeActions) {
-      homeActions.innerHTML = `<a class="button primary" href="login.html">Log In</a><a class="button outline" href="signup.html">Sign Up</a>`;
+      homeActions.replaceChildren(
+        el("a", { className: "button primary", href: "login.html" }, "Log In"),
+        el("a", { className: "button outline", href: "signup.html" }, "Sign Up")
+      );
     }
     return;
   }
@@ -64,32 +82,41 @@ function applyRoleUI(user) {
         ["history.html", historyLabel],
       ];
 
-  nav.innerHTML = links
-    .map(([href, label]) => `<a class="${page === href ? "active" : ""}" href="${href}">${label}</a>`)
-    .join("");
+  nav.replaceChildren(...links.map(([href, label]) => el("a", { className: page === href ? "active" : "", href }, label)));
 
   // Add user badge & logout button to header
   let userBar = header.querySelector(".user-bar");
   if (!userBar) {
-    userBar = document.createElement("div");
-    userBar.className = "user-bar";
+    userBar = el("div", { className: "user-bar" });
     header.appendChild(userBar);
   }
   const roleBadge = user.role === "admin" ? "Super Admin" : user.role === "issuer" ? "Issuer" : "User";
-  userBar.innerHTML = `<span class="role-pill ${user.role}">${escapeHtml(user.name)} · ${roleBadge}</span><button type="button" class="outline logout-btn">Logout</button>`;
-  userBar.querySelector(".logout-btn").addEventListener("click", async () => {
+  const logoutBtn = el("button", { type: "button", className: "outline logout-btn" }, "Logout");
+  logoutBtn.addEventListener("click", async () => {
     await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     location.href = "login.html";
   });
+  userBar.replaceChildren(el("span", { className: `role-pill ${user.role}` }, `${user.name} · ${roleBadge}`), logoutBtn);
 
   // Tailor home page hero actions
   const homeActions = document.querySelector("#homeActions");
   if (homeActions) {
-    homeActions.innerHTML = user.role === "admin"
-      ? `<a class="button primary" href="admin.html">Approve Issuers</a><a class="button outline" href="history.html">User History</a>`
+    const buttons = user.role === "admin"
+      ? [
+          el("a", { className: "button primary", href: "admin.html" }, "Approve Issuers"),
+          el("a", { className: "button outline", href: "history.html" }, "User History"),
+        ]
       : user.role === "issuer"
-      ? `<a class="button primary" href="issue.html">Issue Certificate</a><a class="button outline" href="verify.html">Verify Certificate</a><a class="button outline" href="history.html">User History</a>`
-      : `<a class="button primary" href="verify.html">Verify Certificate</a><a class="button outline" href="history.html">My Certificates</a>`;
+      ? [
+          el("a", { className: "button primary", href: "issue.html" }, "Issue Certificate"),
+          el("a", { className: "button outline", href: "verify.html" }, "Verify Certificate"),
+          el("a", { className: "button outline", href: "history.html" }, "User History"),
+        ]
+      : [
+          el("a", { className: "button primary", href: "verify.html" }, "Verify Certificate"),
+          el("a", { className: "button outline", href: "history.html" }, "My Certificates"),
+        ];
+    homeActions.replaceChildren(...buttons);
   }
 }
 
@@ -146,6 +173,14 @@ function initAuthForms(user) {
   });
 }
 
+function renderStatBoxes(container, items) {
+  container.replaceChildren(
+    ...items.map(([label, val, cls]) =>
+      el("div", { className: `stat-box ${cls}`.trim() }, el("small", {}, label), el("b", {}, String(val)))
+    )
+  );
+}
+
 async function initHistoryPage(user) {
   const body = document.querySelector("#historyBody");
   if (!body || !user) return;
@@ -157,9 +192,10 @@ async function initHistoryPage(user) {
     ? "Complete history of all certificates issued across users, including status and quick verify/revoke actions."
     : `Certificates issued to ${user.name} (${user.email}). Click Verify to check authenticity on the blockchain.`;
 
-  document.querySelector("#historyHead").innerHTML = isIssuer
-    ? "<th>ID</th><th>Patient / User</th><th>Type</th><th>Issue Date</th><th>Expiry</th><th>Status</th><th>Actions</th>"
-    : "<th>ID</th><th>Type</th><th>Issue Date</th><th>Expiry</th><th>Issued By</th><th>Status</th><th>Action</th>";
+  const headers = isIssuer
+    ? ["ID", "Patient / User", "Type", "Issue Date", "Expiry", "Status", "Actions"]
+    : ["ID", "Type", "Issue Date", "Expiry", "Issued By", "Status", "Action"];
+  document.querySelector("#historyHead").replaceChildren(...headers.map(h => el("th", {}, h)));
 
   const res = await fetch("/api/certificates", { credentials: "same-origin" });
   const data = await res.json();
@@ -173,31 +209,49 @@ async function initHistoryPage(user) {
 
   const counts = { total: certs.length, active: 0, revoked: 0, expired: 0 };
   certs.forEach(c => counts[getStatus(c)]++);
-  document.querySelector("#historyStats").innerHTML = [
+  renderStatBoxes(document.querySelector("#historyStats"), [
     ["Total", counts.total, ""],
     ["Active", counts.active, "ok"],
     ["Revoked", counts.revoked, "bad"],
     ["Expired", counts.expired, "warn"],
-  ].map(([label, val, cls]) => `<div class="stat-box ${cls}"><small>${label}</small><b>${val}</b></div>`).join("");
+  ]);
 
   function render(filter = "") {
     const q = filter.trim().toLowerCase();
     const list = certs.filter(c => !q || [c.id, c.patient_name, c.cert_type, c.recipient_email, c.status].some(v => String(v || "").toLowerCase().includes(q)));
     if (!list.length) {
-      body.innerHTML = `<tr><td colspan="7" class="muted">${isIssuer ? "No certificates issued yet." : "No certificates have been issued to your account yet."}</td></tr>`;
+      const emptyMsg = isIssuer ? "No certificates issued yet." : "No certificates have been issued to your account yet.";
+      body.replaceChildren(el("tr", {}, el("td", { colspan: "7", className: "muted" }, emptyMsg)));
       return;
     }
-    body.innerHTML = list.map(c => {
+    const rows = list.map(c => {
       const st = getStatus(c);
-      const badge = `<span class="badge ${st}">${st.toUpperCase()}</span>`;
-      const verifyBtn = `<a class="table-link" href="verify.html?id=${encodeURIComponent(c.id)}">Verify</a>`;
-      const revokeBtn = st !== "revoked" ? `<a class="table-link danger-link" href="revoke.html?id=${encodeURIComponent(c.id)}">Revoke</a>` : "";
+      const badge = el("span", { className: `badge ${st}` }, st.toUpperCase());
+      const verifyLink = el("a", { className: "table-link", href: `verify.html?id=${encodeURIComponent(c.id)}` }, "Verify");
       if (isIssuer) {
-        const recip = c.recipient_email ? `<div class="sub-cell">${escapeHtml(c.recipient_email)}</div>` : "";
-        return `<tr><td><code>${escapeHtml(c.id)}</code></td><td><strong>${escapeHtml(c.patient_name)}</strong>${recip}</td><td>${escapeHtml(c.cert_type)}</td><td>${escapeHtml(c.issue_date)}</td><td>${escapeHtml(c.expiry_date)}</td><td>${badge}</td><td class="row-actions">${verifyBtn}${revokeBtn}</td></tr>`;
+        const patientCell = el("td", {}, el("strong", {}, c.patient_name), c.recipient_email ? el("div", { className: "sub-cell" }, c.recipient_email) : null);
+        const revokeLink = st !== "revoked" ? el("a", { className: "table-link danger-link", href: `revoke.html?id=${encodeURIComponent(c.id)}` }, "Revoke") : null;
+        return el("tr", {},
+          el("td", {}, el("code", {}, c.id)),
+          patientCell,
+          el("td", {}, c.cert_type),
+          el("td", {}, c.issue_date),
+          el("td", {}, c.expiry_date),
+          el("td", {}, badge),
+          el("td", { className: "row-actions" }, verifyLink, revokeLink)
+        );
       }
-      return `<tr><td><code>${escapeHtml(c.id)}</code></td><td>${escapeHtml(c.cert_type)}</td><td>${escapeHtml(c.issue_date)}</td><td>${escapeHtml(c.expiry_date)}</td><td>${escapeHtml(c.issued_by_name || "Hospital Issuer")}</td><td>${badge}</td><td>${verifyBtn}</td></tr>`;
-    }).join("");
+      return el("tr", {},
+        el("td", {}, el("code", {}, c.id)),
+        el("td", {}, c.cert_type),
+        el("td", {}, c.issue_date),
+        el("td", {}, c.expiry_date),
+        el("td", {}, c.issued_by_name || "Hospital Issuer"),
+        el("td", {}, badge),
+        el("td", {}, verifyLink)
+      );
+    });
+    body.replaceChildren(...rows);
   }
 
   render();
@@ -213,37 +267,41 @@ async function initAdminPage(user) {
     const { issuers = [] } = await res.json();
     const pending = issuers.filter(i => !i.approved).length;
     const approved = issuers.length - pending;
-    document.querySelector("#adminStats").innerHTML = [
+    renderStatBoxes(document.querySelector("#adminStats"), [
       ["Total Issuers", issuers.length, ""],
       ["Pending Approval", pending, "warn"],
       ["Approved", approved, "ok"],
-    ].map(([l, v, c]) => `<div class="stat-box ${c}"><small>${l}</small><b>${v}</b></div>`).join("");
+    ]);
 
     if (!issuers.length) {
-      body.innerHTML = `<tr><td colspan="5" class="muted">No Issuer accounts have signed up yet.</td></tr>`;
+      body.replaceChildren(el("tr", {}, el("td", { colspan: "5", className: "muted" }, "No Issuer accounts have signed up yet.")));
       return;
     }
-    body.innerHTML = issuers.map(i => `
-      <tr>
-        <td><strong>${escapeHtml(i.name)}</strong></td>
-        <td>${escapeHtml(i.email)}</td>
-        <td>${escapeHtml(i.created_at)}</td>
-        <td><span class="badge ${i.approved ? "active" : "expired"}">${i.approved ? "APPROVED" : "PENDING"}</span></td>
-        <td><button type="button" class="btn-sm ${i.approved ? "danger" : "primary"}" data-id="${i.id}" data-next="${i.approved ? 0 : 1}">${i.approved ? "Revoke Access" : "Approve"}</button></td>
-      </tr>
-    `).join("");
 
-    body.querySelectorAll("button[data-id]").forEach(btn => {
+    const rows = issuers.map(i => {
+      const btn = el(
+        "button",
+        { type: "button", className: `btn-sm ${i.approved ? "danger" : "primary"}` },
+        i.approved ? "Revoke Access" : "Approve"
+      );
       btn.addEventListener("click", async () => {
-        await fetch(`/api/admin/issuers/${btn.dataset.id}`, {
+        await fetch(`/api/admin/issuers/${encodeURIComponent(i.id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ approved: Number(btn.dataset.next) === 1 }),
+          body: JSON.stringify({ approved: !i.approved }),
         });
         loadIssuers();
       });
+      return el("tr", {},
+        el("td", {}, el("strong", {}, i.name)),
+        el("td", {}, i.email),
+        el("td", {}, i.created_at),
+        el("td", {}, el("span", { className: `badge ${i.approved ? "active" : "expired"}` }, i.approved ? "APPROVED" : "PENDING")),
+        el("td", {}, btn)
+      );
     });
+    body.replaceChildren(...rows);
   }
   await loadIssuers();
 }

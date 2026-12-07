@@ -77,10 +77,14 @@ function loadCertificate(id) {
 
 /** Draws a consistently styled result/status message. */
 function setStatus(target, type, title, message) {
-  const el = typeof target === "string" ? document.querySelector(target) : target;
-  el.className = `status-card ${type}`;
-  el.innerHTML = `<strong>${title}</strong><span>${message}</span>`;
-  el.hidden = false;
+  const box = typeof target === "string" ? document.querySelector(target) : target;
+  box.className = `status-card ${type}`;
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  const span = document.createElement("span");
+  span.textContent = message;
+  box.replaceChildren(strong, span);
+  box.hidden = false;
 }
 
 function friendlyError(error) {
@@ -148,7 +152,7 @@ function initIssue() {
         body: JSON.stringify({ ...record, recipientUserId: userSelect?.value || null, recipientEmail: selectedOpt?.dataset?.email || null }),
       }).catch(() => {});
       document.querySelector("#hashOutput").textContent = hash; document.querySelector("#txOutput").textContent = receipt.transactionHash;
-      const qrBox = document.querySelector("#qrcode"); qrBox.innerHTML = "";
+      const qrBox = document.querySelector("#qrcode"); qrBox.replaceChildren();
       const verifyUrl = new URL("verify.html", window.location.href); verifyUrl.searchParams.set("id", data.id);
       new QRCode(qrBox, { text: verifyUrl.href, width: 180, height: 180 });
       document.querySelector("#downloadQr").hidden = false;
