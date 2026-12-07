@@ -6,7 +6,8 @@
     "test": "node scripts/e2e-test.js",
     "chain": "ganache --server.port 7545 --chain.chainId 1337 --wallet.mnemonic \"test test test test test test test test test test test junk\" --database.dbPath .ganache-db --wallet.totalAccounts 5",
     "deploy": "node scripts/deploy.js",
-    "start": "serve frontend -l 3000",
+    "start": "node server.js",
+    "start:static": "serve frontend -l 3000",
     "forward": "node scripts/forward-8545.js",
     "inspect": "node scripts/inspect-chain.js"
   },
@@ -19,5 +20,9 @@
     "ganache": "^7.9.2",
     "serve": "^14.2.6",
     "solc": "^0.8.19"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0"
   }
 }

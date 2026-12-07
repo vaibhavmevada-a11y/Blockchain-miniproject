@@ -291,22 +291,19 @@ def blocks(node):
             if isinstance(child, Node) and child.tag == "li"
         ]
         if items:
-            return [
-                ListFlowable(
-                    items,
-                    bulletType="1" if tag == "ol" else "bullet",
-                    start="1",
-                    leftIndent=16,
-                    bulletFontName="ArialUnicode",
-                    bulletFontSize=7.5,
-                    spaceAfter=4,
-                )
-            ]
+            options = dict(
+                leftIndent=16,
+                bulletFontName="ArialUnicode",
+                bulletFontSize=7.5,
+                spaceAfter=4,
+            )
+            if tag == "ol":
+                options.update(bulletType="1", start="1")
+            else:
+                options["bulletType"] = "bullet"
+            return [ListFlowable(items, **options)]
         return []
     if tag == "div" and ("note" in css_class or "callout" in css_class):
-        content = []
-        for child in node.children:
-            content.extend(blocks(child))
         background = (
             colors.HexColor("#fff8e6") if "caution" in css_class
             else colors.HexColor("#eef8f1") if "good" in css_class
@@ -317,6 +314,7 @@ def blocks(node):
             else colors.HexColor("#176b48") if "good" in css_class
             else colors.HexColor("#1768a6")
         )
+        content = Paragraph(markup(node), STYLES["BodyCustom"])
         box = Table([[content]], colWidths=[AVAILABLE_WIDTH], hAlign="LEFT")
         box.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, -1), background),
@@ -341,7 +339,7 @@ parser.feed(SOURCE.read_text(encoding="utf-8"))
 sections = list(find(parser.root, "section"))
 story = []
 for index, section in enumerate(sections):
-    if index:
+    if index == 1:
         story.append(PageBreak())
     if "cover" in section.attrs.get("class", ""):
         story.append(Spacer(1, 62))

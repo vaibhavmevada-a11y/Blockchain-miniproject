@@ -113,6 +113,25 @@ function initCommon() {
 
 function initIssue() {
   const form = document.querySelector("#issueForm"), result = document.querySelector("#issueResult");
+  const userSelect = document.querySelector("#recipientUser");
+  if (userSelect) {
+    fetch("/api/users", { credentials: "same-origin" })
+      .then(r => (r.ok ? r.json() : { users: [] }))
+      .then(({ users }) => {
+        (users || []).forEach(u => {
+          const opt = document.createElement("option");
+          opt.value = u.id;
+          opt.dataset.name = u.name;
+          opt.dataset.email = u.email;
+          opt.textContent = `${u.name} (${u.email})`;
+          userSelect.appendChild(opt);
+        });
+      }).catch(() => {});
+    userSelect.addEventListener("change", () => {
+      const opt = userSelect.selectedOptions[0];
+      if (opt?.dataset?.name && !form.elements.patient.value.trim()) form.elements.patient.value = opt.dataset.name;
+    });
+  }
   form.addEventListener("submit", async event => {
     event.preventDefault(); const data = normalizedForm(form);
     if (data.expiryDate && data.expiryDate < data.issueDate) return setStatus(result, "error", "INVALID DATES", "Expiry date cannot be before issue date.");
@@ -121,12 +140,19 @@ function initIssue() {
       const contract = await getContract(); const tx = await contract.issueCertificate(data.id, hash);
       setStatus(result, "pending", "TRANSACTION SENT", "Waiting for Ganache confirmation..."); const receipt = await tx.wait();
       const record = { ...data, hash, txHash: receipt.transactionHash, issuer: await contract.signer.getAddress(), issuedAt: new Date().toISOString(), status: "active" }; saveCertificate(record);
+      const selectedOpt = userSelect?.selectedOptions[0];
+      fetch("/api/certificates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ ...record, recipientUserId: userSelect?.value || null, recipientEmail: selectedOpt?.dataset?.email || null }),
+      }).catch(() => {});
       document.querySelector("#hashOutput").textContent = hash; document.querySelector("#txOutput").textContent = receipt.transactionHash;
       const qrBox = document.querySelector("#qrcode"); qrBox.innerHTML = "";
       const verifyUrl = new URL("verify.html", window.location.href); verifyUrl.searchParams.set("id", data.id);
       new QRCode(qrBox, { text: verifyUrl.href, width: 180, height: 180 });
       document.querySelector("#downloadQr").hidden = false;
-      setStatus(result, "success", "CERTIFICATE ISSUED", "Saved privately in this browser and proof stored on the blockchain.");
+      setStatus(result, "success", "CERTIFICATE ISSUED", "Saved privately in this browser, synced to history, and proof stored on the blockchain.");
     } catch (error) { setStatus(result, "error", "ISSUE FAILED", friendlyError(error)); }
   });
   document.querySelector("#downloadQr").addEventListener("click", () => { const img = document.querySelector("#qrcode img"); if (!img) return; const a = Object.assign(document.createElement("a"), { href: img.src, download: "certificate-qr.png" }); a.click(); });
@@ -134,12 +160,25 @@ function initIssue() {
 
 function initVerify() {
   const form = document.querySelector("#verifyForm"), result = document.querySelector("#verifyResult");
-  const urlId = new URLSearchParams(location.search).get("id"); if (urlId) { form.elements.id.value = urlId.toUpperCase(); populateAndVerify(); }
+  const params = new URLSearchParams(location.search);
+  if (params.get("denied") === "issuer") setStatus(result, "warning", "ISSUER ACCESS REQUIRED", "Your account has User access (Verify & My Certificates). Log in as an Issuer for Issue/Revoke.");
+  const urlId = params.get("id"); if (urlId) { form.elements.id.value = urlId.toUpperCase(); populateAndVerify(); }
   form.elements.id.addEventListener("change", populateAndVerify); form.addEventListener("submit", event => { event.preventDefault(); verify(); });
-  function populateAndVerify() { const record = loadCertificate(form.elements.id.value); if (record) { ["patient", "type", "issueDate", "expiryDate"].forEach(key => form.elements[key].value = record[key]); verify(); } else setStatus(result, "error", "NOT FOUND", "No private record was found in this browser. Import its JSON backup first."); }
+  async function loadRecordWithFallback(id) {
+    const local = loadCertificate(id);
+    if (local) return local;
+    try {
+      const res = await fetch(`/api/certificates/${encodeURIComponent(id.trim().toUpperCase())}`, { credentials: "same-origin" });
+      if (!res.ok) return null;
+      const { certificate } = await res.json();
+      if (certificate) saveCertificate(certificate);
+      return certificate || null;
+    } catch { return null; }
+  }
+  async function populateAndVerify() { const record = await loadRecordWithFallback(form.elements.id.value); if (record) { ["patient", "type", "issueDate", "expiryDate"].forEach(key => form.elements[key].value = record[key]); verify(); } else setStatus(result, "error", "NOT FOUND", "No private record was found in this browser or database. Import its JSON backup first."); }
   async function verify() {
     const data = normalizedForm(form); if (!data.id) return;
-    const record = loadCertificate(data.id); if (!record) return setStatus(result, "error", "NOT FOUND", "No local details for this ID. Import data or verify in the issuer's browser.");
+    const record = await loadRecordWithFallback(data.id); if (!record) return setStatus(result, "error", "NOT FOUND", "No local details for this ID. Import data or verify in the issuer's browser.");
     const hash = computeHash(data);
     try {
       const contract = await getContract(); const response = await contract.verifyCertificate(data.id, hash);
@@ -154,10 +193,23 @@ function initVerify() {
 }
 
 function initRevoke() {
-  document.querySelector("#revokeForm").addEventListener("submit", async event => {
+  const form = document.querySelector("#revokeForm");
+  const urlId = new URLSearchParams(location.search).get("id");
+  if (urlId) form.elements.id.value = urlId.toUpperCase();
+  form.addEventListener("submit", async event => {
     event.preventDefault(); const id = event.target.elements.id.value.trim().toUpperCase(), result = document.querySelector("#revokeResult");
-    try { setStatus(result, "pending", "WAITING FOR METAMASK", "Confirm the revocation transaction."); const contract = await getContract(); const tx = await contract.revokeCertificate(id); const receipt = await tx.wait(); const record = loadCertificate(id); if (record) saveCertificate({ ...record, status: "revoked", revokeTxHash: receipt.transactionHash }); setStatus(result, "success", "CERTIFICATE REVOKED", `Transaction: ${receipt.transactionHash}`); }
-    catch (error) { setStatus(result, "error", "REVOCATION FAILED", friendlyError(error)); }
+    try {
+      setStatus(result, "pending", "WAITING FOR METAMASK", "Confirm the revocation transaction.");
+      const contract = await getContract(); const tx = await contract.revokeCertificate(id); const receipt = await tx.wait();
+      const record = loadCertificate(id); if (record) saveCertificate({ ...record, status: "revoked", revokeTxHash: receipt.transactionHash });
+      fetch(`/api/certificates/${encodeURIComponent(id)}/revoke`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ revokeTxHash: receipt.transactionHash }),
+      }).catch(() => {});
+      setStatus(result, "success", "CERTIFICATE REVOKED", `Transaction: ${receipt.transactionHash}`);
+    } catch (error) { setStatus(result, "error", "REVOCATION FAILED", friendlyError(error)); }
   });
 }
 

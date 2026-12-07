@@ -1,4 +1,7 @@
 node_modules/
 .ganache-db/
+data/
+backups/
 *.log
 .DS_Store
+node_modules

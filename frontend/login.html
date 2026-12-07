@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Login | MedCert Verify</title><link rel="stylesheet" href="style.css"></head><body>
+<header><a class="brand" href="index.html">✚ MedCert Verify</a><nav><a href="index.html">Home</a><a class="active" href="login.html">Login</a><a href="signup.html">Sign Up</a></nav></header>
+<main class="page auth-wrap"><div class="page-title"><p class="eyebrow">SECURE ACCESS</p><h1>Sign in to your account</h1><p>Log in as an <strong>Issuer</strong> to issue, verify, revoke, and view user history, or as a <strong>User</strong> to verify and view your issued certificates.</p></div>
+<form id="loginForm" class="card form-card"><label>Email address<input name="email" type="email" placeholder="you@example.com" autocomplete="email" required></label><label>Password<input name="password" type="password" placeholder="Enter your password" autocomplete="current-password" required></label><button class="button primary" type="submit">Log In</button><p class="muted auth-switch">Don't have an account? <a href="signup.html">Create one</a></p></form>
+<div id="authResult" hidden></div></main>
+<footer>Passwords are encrypted with bcrypt and stored in local SQLite.</footer><script src="auth.js"></script></body></html>

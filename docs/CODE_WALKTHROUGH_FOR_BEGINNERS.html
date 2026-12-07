@@ -92,6 +92,18 @@ contract CertificateVerification { ... }</pre>
       <li><code>isActive</code> — whether the record can currently pass the active check.</li>
       <li><code>isRevoked</code> — whether the issuer has cancelled it.</li>
     </ul>
+    <table>
+      <thead><tr><th>Solidity type / word</th><th>Child-friendly meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>string</code></td><td>A piece of text, such as a certificate ID.</td></tr>
+        <tr><td><code>bytes32</code></td><td>A box exactly 32 bytes long; this holds the SHA-256 fingerprint.</td></tr>
+        <tr><td><code>address</code></td><td>An Ethereum-style account or contract address.</td></tr>
+        <tr><td><code>uint256</code></td><td>A whole number that cannot be negative; used for the timestamp.</td></tr>
+        <tr><td><code>bool</code></td><td>A yes/no value: <code>true</code> or <code>false</code>.</td></tr>
+        <tr><td><code>memory</code></td><td>A temporary working copy while a function runs.</td></tr>
+        <tr><td><code>storage</code></td><td>The contract's saved cabinet; changing this changes the persistent record.</td></tr>
+      </tbody>
+    </table>
     <p>There is deliberately no patient-name field in this struct. The chain is shared/public state, so the contract stores a proof rather than the private form details.</p>
 
     <h3>Storage: finding certificates and issuers</h3>
@@ -105,6 +117,7 @@ mapping(address =&gt; bool) public authorizedIssuers;</pre>
       <li>The issuer mapping says whether a wallet address is allowed to create certificates. <code>true</code> means allowed.</li>
       <li>These variables live in contract storage. A later call can read the values saved by an earlier transaction.</li>
     </ul>
+    <p>The website trims and uppercases IDs before using them. Solidity strings are case-sensitive by themselves, though, so another caller that skips the website could register <code>MED-001</code> and <code>med-001</code> as two different IDs. A stronger contract could normalize IDs too or enforce a documented ID format.</p>
 
     <h3>Events: blockchain noticeboard entries</h3>
     <pre>event CertificateIssued(string indexed certificateId, bytes32 certificateHash,
@@ -258,6 +271,7 @@ return "0x" + CryptoJS.SHA256(canonical)
       <li>Add <code>0x</code> so ethers/Solidity can read the 32-byte hash.</li>
     </ol>
     <p>Both issue and verify must follow these same steps. One changed character should give a different fingerprint. The separator/order is a protocol: if we change it, records made by the old version need compatible verification.</p>
+    <div class="note caution"><strong>Two useful engineering details:</strong> because fields are joined with a plain <code>|</code>, a typed field containing that separator can make the text format ambiguous; a production format should encode field boundaries unambiguously. Also, SHA-256 is not salted here. If the private fields have few possible values, someone who sees the public hash may try guesses. Do not treat the hash as a privacy shield.</div>
   </section>
 
   <section class="page-break">
@@ -269,7 +283,7 @@ localStorage.setItem(STORAGE_KEY, JSON.stringify(records));</pre>
     <p>Saving opens the browser drawer, reads the existing JSON (or starts with an empty object), places this certificate under its ID, then writes the drawer back as text. Loading reads it and asks for the uppercase ID. If there is no record, it returns <code>null</code>. Browser storage is tied to this browser and website origin; it is not the blockchain.</p>
 
     <h3><code>setStatus(target, type, title, message)</code></h3>
-    <p>Finds the result element (either from a selector string or an existing element), gives it CSS classes like <code>status-card success</code>, fills in a heading and message, and makes it visible. The class chooses the colors in <code>style.css</code>.</p>
+    <p>Finds the result element (either from a selector string or an existing element), gives it CSS classes like <code>status-card success</code>, fills in a heading and message, and makes it visible. The class chooses the colors in <code>style.css</code>. The implementation uses <code>innerHTML</code> to insert the title/message. For a real service, dynamic error text or outside data should be inserted as plain text with <code>textContent</code> (or carefully escaped) so a string is never treated as HTML.</p>
 
     <h3><code>friendlyError(error)</code></h3>
     <p>Looks for a useful error message in the wallet/library error object. It recognizes rejected wallet approvals, duplicate IDs, and wrong-issuer revocations and replaces them with friendlier wording. For other errors it removes the common Solidity “execution reverted” prefix. It does not make a failed transaction succeed.</p>
@@ -499,6 +513,7 @@ localStorage.setItem(STORAGE_KEY, JSON.stringify(records));</pre>
       <li><code>npm run forward</code> starts the optional 8545-to-7545 port forwarder.</li>
       <li><code>npm run inspect</code> prints chain evidence.</li>
     </ul>
+    <div class="note caution"><strong>Never use the demo mnemonic/private keys on a real network.</strong> The mnemonic shown in the chain command is a public test phrase, intended only for a local Ganache chain. Anyone who knows it can control accounts created from it. Do not send real funds to those accounts or reuse those keys for personal wallets.</div>
 
     <h3><span class="file">package-lock.json</span> — repeatable dependency versions</h3>
     <p>This is generated by npm. It records exact dependency versions and their dependency tree so installs are more consistent. Normally use npm to update it; do not hand-edit it as if it were application logic.</p>

@@ -1,0 +1,13 @@
+{
+    "dbExplorer.profiles": [
+        {
+            "id": "local",
+            "label": "local",
+            "engine": "postgres",
+            "host": "localhost",
+            "port": 3000,
+            "database": "postgres",
+            "user": "postgres"
+        }
+    ]
+}
